@@ -1,0 +1,381 @@
+import AppKit
+import SwiftUI
+
+struct Fila: View {
+    @ObservedObject var m: Monitor
+    let code: UInt8; let titulo: String; let icono: String
+    var body: some View {
+        if let c = m.ctrls[code], c.max > 0 {
+            VStack(alignment: .leading, spacing: 2) {
+                HStack {
+                    Image(systemName: icono).frame(width: 18); Text(titulo); Spacer()
+                    Text("\(Int(c.cur))/\(c.max) · \(Int(c.cur / Double(c.max) * 100))%").monospacedDigit().foregroundStyle(.secondary)
+                }
+                Slider(value: Binding(get: { m.ctrls[code]?.cur ?? 0 }, set: { m.ctrls[code]?.cur = $0.rounded(); m.set(code, $0.rounded()) }),
+                       in: 0...Double(c.max))
+            }
+        }
+    }
+}
+
+// MARK: - Panel principal
+
+struct Panel: View {
+    @ObservedObject var m: Monitor
+    @StateObject private var updater = Updater()
+    @StateObject private var ui = UIState()
+    @AppStorage("autoCheckUpdates") private var autoCheckUpdates = true
+
+    var body: some View {
+        Group {
+            if ui.showSettings {
+                SettingsView(m: m, ui: ui, updater: updater)
+            } else {
+                main
+            }
+        }
+        .padding(14)
+        .frame(width: 360)
+        .fixedSize(horizontal: false, vertical: true)
+        .onAppear {
+            if m.ctrls.isEmpty { m.cargar() }
+            if autoCheckUpdates && updater.status == .idle { updater.check() }
+        }
+    }
+
+    private var main: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Image(nsImage: AppIcon.current.image ?? NSImage()).resizable().scaledToFit().frame(width: 22, height: 22)
+                Text(m.nombre).font(.headline).lineLimit(1)
+                Spacer()
+                Button { m.cargar() } label: { Image(systemName: "arrow.clockwise") }
+                    .buttonStyle(.borderless).help("Volver a leer el monitor")
+            }
+            Picker("", selection: $m.tab) {
+                Text("Imagen").tag(0); Text("Color").tag(1); Text("Avanzado").tag(2); Text("Info").tag(3)
+            }
+            .pickerStyle(.segmented).labelsHidden()
+            switch m.tab {
+            case 0: imagen
+            case 1: color
+            case 2: avanzado
+            default: infoView
+            }
+            Divider()
+            footer
+        }
+    }
+
+    private var footer: some View {
+        HStack {
+            Text(m.log).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+            Spacer()
+            Button { ui.showSettings = true } label: {
+                Image(systemName: "gearshape")
+                    .overlay(alignment: .topTrailing) {
+                        if case .available = updater.status {
+                            Circle().fill(.orange).frame(width: 6, height: 6).offset(x: 3, y: -3)
+                        }
+                    }
+            }
+            .keyboardShortcut(",")
+            .help({ if case .available(let v) = updater.status { return "Configuración — nueva versión v\(v) disponible" }; return "Configuración (⌘,)" }())
+            Button { Gamma.reset(); NSApp.terminate(nil) } label: { Image(systemName: "power") }
+                .keyboardShortcut("q")
+                .help("Salir (⌘Q) — restaura la atenuación por software")
+        }
+        .controlSize(.small)
+    }
+
+    private var imagen: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Fila(m: m, code: 0x10, titulo: "Brillo (hardware)", icono: "sun.max.fill")
+            Fila(m: m, code: 0x12, titulo: "Contraste", icono: "circle.lefthalf.filled")
+            Fila(m: m, code: 0x62, titulo: "Volumen", icono: "speaker.wave.2.fill")
+            VStack(alignment: .leading, spacing: 2) {
+                HStack { Image(systemName: "moon.fill").frame(width: 18); Text("Atenuación extra (software)"); Spacer(); Text("\(Int(m.dim))%").foregroundStyle(.secondary) }
+                Slider(value: $m.dim, in: 5...100) { e in if !e { Gamma.dim(m.dim / 100, warm: m.calido / 100) } }
+            }
+            VStack(alignment: .leading, spacing: 2) {
+                HStack { Image(systemName: "flame.fill").frame(width: 18); Text("Tono cálido (software)"); Spacer(); Text("\(Int(m.calido))%").foregroundStyle(.secondary) }
+                Slider(value: $m.calido, in: 0...100) { e in if !e { Gamma.dim(m.dim / 100, warm: m.calido / 100) } }
+            }
+            Text("Presets").font(.caption).foregroundStyle(.secondary)
+            FlowButtons(m: m)
+            HStack {
+                TextField("Nombre del preset", text: $m.newPresetName)
+                    .textFieldStyle(.roundedBorder)
+                    .onSubmit { m.saveCurrentAsPreset() }
+                Button("Guardar actual") { m.saveCurrentAsPreset() }
+                    .disabled(m.newPresetName.trimmingCharacters(in: .whitespaces).isEmpty)
+            }
+            .controlSize(.small)
+        }
+    }
+
+    private var color: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Fila(m: m, code: 0x16, titulo: "Rojo", icono: "r.circle.fill")
+            Fila(m: m, code: 0x18, titulo: "Verde", icono: "g.circle.fill")
+            Fila(m: m, code: 0x1A, titulo: "Azul", icono: "b.circle.fill")
+            Fila(m: m, code: 0x87, titulo: "Nitidez", icono: "triangle")
+            Fila(m: m, code: 0x8A, titulo: "Saturación", icono: "drop.fill")
+            Fila(m: m, code: 0x0C, titulo: "Temperatura", icono: "thermometer")
+            if let p = m.ctrls[0x14] { Text("Preset color (0x14): \(Int(p.cur)) / max \(p.max)").font(.caption) }
+            Button("Restaurar colores de fábrica (0x08)") {
+                m.set(0x08, 1)
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1) { m.cargar() }
+            }
+        }
+    }
+
+    private var avanzado: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text("Entrada:")
+                ForEach([("DP", 15), ("HDMI1", 17), ("HDMI2", 18), ("USB-C", 27)], id: \.0) { n, v in
+                    Button(n) { m.set(0x60, Double(v)) }
+                }
+            }
+            HStack { Text("Energía:"); Button("Apagar pantalla") { m.set(0xD6, 4) } }
+            Text("VCP manual (hex código, decimal valor)").font(.caption).foregroundStyle(.secondary)
+            HStack {
+                TextField("10", text: $m.rawCode).frame(width: 50)
+                TextField("valor", text: $m.rawVal).frame(width: 60)
+                Button("Leer") {
+                    guard let c = UInt8(m.rawCode, radix: 16) else { return }
+                    let code = m.rawCode
+                    DispatchQueue.global().async {
+                        let r = DDC.shared.get(c)
+                        DispatchQueue.main.async { m.log = r.map { "0x\(code): \($0.0) / max \($0.1)" } ?? "0x\(code): no soportado" }
+                    }
+                }
+                Button("Escribir") {
+                    if let c = UInt8(m.rawCode, radix: 16), let v = Int(m.rawVal) { m.set(c, Double(v)); m.log = "Escrito 0x\(m.rawCode)=\(v)" }
+                }
+            }
+            Button(m.escaneando ? "Escaneando… (~1 min)" : "Escanear todos los códigos VCP") { m.escanear() }.disabled(m.escaneando)
+            if !m.scan.isEmpty {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 1) {
+                        ForEach(m.scan, id: \.0) { c, v, mx in
+                            Text(String(format: "0x%02X  %@  = %d / %d", c, vcpNames[c] ?? "?", v, mx)).font(.system(size: 10, design: .monospaced))
+                        }
+                    }
+                }
+                .frame(height: 180)
+            }
+        }
+    }
+
+    private var infoView: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 6) {
+                Text(m.info.isEmpty ? "Cargando…" : m.info).font(.caption).textSelection(.enabled)
+                Divider()
+                Text("HDR: \(m.hdr)").font(.caption)
+                Text("En modo HDR el monitor puede bloquear el brillo por DDC. Si el brillo no cambia, revisa en el OSD: Eco/Eye Saver/Brillo dinámico desactivados y DDC/CI activado.")
+                    .font(.caption2).foregroundStyle(.secondary)
+            }
+        }
+        .frame(height: 220)
+    }
+}
+
+/// Botones de presets en filas de 4; clic derecho para eliminar.
+struct FlowButtons: View {
+    @ObservedObject var m: Monitor
+    var body: some View {
+        let rows = stride(from: 0, to: m.presets.count, by: 4).map { Array(m.presets[$0..<min($0 + 4, m.presets.count)]) }
+        VStack(alignment: .leading, spacing: 6) {
+            ForEach(rows.indices, id: \.self) { i in
+                HStack {
+                    ForEach(rows[i]) { p in
+                        Button(p.name) { m.apply(p) }
+                            .help("Brillo \(Int(p.brightness))% · Contraste \(Int(p.contrast))% · Atenuación \(Int(p.dim))% · Cálido \(Int(p.warm))%")
+                            .contextMenu { Button("Eliminar «\(p.name)»", role: .destructive) { m.delete(p) } }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// MARK: - Configuración (⚙︎)
+
+struct SettingsView: View {
+    @ObservedObject var m: Monitor
+    @ObservedObject var ui: UIState
+    @ObservedObject var updater: Updater
+    @AppStorage("icon") private var icon = AppIcon.odyssey.rawValue
+    @AppStorage("autoCheckUpdates") private var autoCheckUpdates = true
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Button { ui.showSettings = false } label: { Image(systemName: "chevron.left") }
+                    .buttonStyle(.borderless)
+                Text("Configuración").font(.headline)
+                Spacer()
+            }
+            Divider()
+
+            Text("Ícono").font(.subheadline.bold())
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 4), spacing: 8) {
+                ForEach(AppIcon.allCases) { option in
+                    Button { select(option) } label: {
+                        VStack(spacing: 4) {
+                            Group {
+                                if let image = option.image {
+                                    Image(nsImage: image).resizable().scaledToFit()
+                                } else {
+                                    Image(systemName: "plus.square.dashed").resizable().scaledToFit().foregroundStyle(.secondary)
+                                }
+                            }
+                            .frame(width: 30, height: 30)
+                            Text(option.title).font(.caption2).lineLimit(1)
+                        }
+                        .frame(maxWidth: .infinity)
+                        .padding(6)
+                        .background(icon == option.rawValue ? Color.accentColor.opacity(0.2) : .clear, in: RoundedRectangle(cornerRadius: 8))
+                        .overlay(RoundedRectangle(cornerRadius: 8).stroke(icon == option.rawValue ? Color.accentColor : .secondary.opacity(0.3)))
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            HStack {
+                Button("Elegir imagen…") { pickCustom() }
+                if let e = ui.customError { Text(e).font(.caption).foregroundStyle(.red) }
+            }
+            .controlSize(.small)
+
+            Divider()
+            Text("General").font(.subheadline.bold())
+            Toggle("Abrir al iniciar sesión", isOn: $m.launchAtLogin)
+
+            Divider()
+            Text("Actualizaciones").font(.subheadline.bold())
+            updateRow
+            Toggle("Buscar actualizaciones al abrir el panel", isOn: $autoCheckUpdates)
+
+            Divider()
+            Text("Presets").font(.subheadline.bold())
+            HStack {
+                Button("Restaurar presets de fábrica") { m.restoreDefaultPresets() }
+                Button("Abrir presets.json") { NSWorkspace.shared.open(PresetStore.url) }
+            }
+            .controlSize(.small)
+            Text("Para borrar un preset, haz clic derecho sobre él en la pestaña Imagen.")
+                .font(.caption).foregroundStyle(.secondary)
+
+            Divider()
+            Text("Backup").font(.subheadline.bold())
+            HStack {
+                Button("Crear backup") { createBackup(choose: false) }
+                Button("Guardar en…") { createBackup(choose: true) }
+                Button("Restaurar…") { restoreBackup() }
+                Button { NSWorkspace.shared.open(ConfigDir.root) } label: { Image(systemName: "folder") }
+                    .help("Abrir ~/.odysseymenu")
+            }
+            .controlSize(.small)
+            if let message = ui.backupMessage {
+                Text(message).font(.caption).foregroundStyle(ui.backupError ? .red : .green).textSelection(.enabled)
+            } else {
+                Text(backupSummary).font(.caption).foregroundStyle(.secondary)
+            }
+        }
+        .toggleStyle(.checkbox)
+    }
+
+    private var updateRow: some View {
+        HStack(spacing: 8) {
+            Text("v\(Updater.currentVersion)").font(.caption).foregroundStyle(.secondary)
+            switch updater.status {
+            case .idle: EmptyView()
+            case .checking: ProgressView().controlSize(.mini); Text("Buscando…").font(.caption)
+            case .upToDate: Text("Estás en la última versión").font(.caption).foregroundStyle(.green)
+            case .available(let v): Text("Nueva versión v\(v)").font(.caption).foregroundStyle(.orange)
+            case .downloading: ProgressView().controlSize(.mini); Text("Actualizando…").font(.caption)
+            case .failed(let msg): Text(msg).font(.caption).foregroundStyle(.red)
+            }
+            Spacer()
+            if case .available = updater.status {
+                Button("Actualizar ahora") { updater.install() }.buttonStyle(.borderedProminent)
+            } else {
+                Button("Buscar actualizaciones") { updater.check() }
+                    .disabled(updater.status == .checking || updater.status == .downloading)
+            }
+        }
+        .controlSize(.small)
+    }
+
+    private var backupSummary: String {
+        let list = Backup.existing
+        guard let last = list.first else { return "Incluye presets, íconos y preferencias. Aún no hay backups." }
+        return "\(list.count) backup(s) en ~/.odysseymenu/backups · último: \(last.lastPathComponent)"
+    }
+
+    private func select(_ option: AppIcon) {
+        if option == .custom && option.image == nil { return pickCustom() }
+        icon = option.rawValue
+        MenuBarIcon.clearCache()
+    }
+
+    /// Copia la imagen elegida a ~/.odysseymenu/icons para no depender del archivo original.
+    private func pickCustom() {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.png, .jpeg, .tiff, .heic]
+        NSApp.activate(ignoringOtherApps: true)
+        guard panel.runModal() == .OK, let url = panel.url, let image = NSImage(contentsOf: url),
+              let tiff = image.tiffRepresentation, let png = NSBitmapImageRep(data: tiff)?.representation(using: .png, properties: [:])
+        else { return }
+        do {
+            try FileManager.default.createDirectory(at: ConfigDir.icons, withIntermediateDirectories: true)
+            try png.write(to: AppIcon.customURL)
+            ConfigDir.secure()
+            ui.customError = nil
+            icon = AppIcon.custom.rawValue
+            MenuBarIcon.clearCache()
+        } catch {
+            ui.customError = "No se pudo guardar la imagen"
+        }
+    }
+
+    private func createBackup(choose: Bool) {
+        var dest = ConfigDir.backups.appendingPathComponent(Backup.defaultName)
+        if choose {
+            let panel = NSSavePanel()
+            panel.nameFieldStringValue = Backup.defaultName
+            panel.allowedContentTypes = [.zip]
+            NSApp.activate(ignoringOtherApps: true)
+            guard panel.runModal() == .OK, let url = panel.url else { return }
+            dest = url
+        }
+        do {
+            try Backup.create(at: dest)
+            ui.backupError = false
+            ui.backupMessage = "Backup creado: \(dest.path.replacingOccurrences(of: NSHomeDirectory(), with: "~"))"
+        } catch {
+            ui.backupError = true
+            ui.backupMessage = "Error: \(error.localizedDescription)"
+        }
+    }
+
+    private func restoreBackup() {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.zip]
+        panel.directoryURL = ConfigDir.backups
+        NSApp.activate(ignoringOtherApps: true)
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        do {
+            let safety = try Backup.restore(from: url)
+            m.reloadPresets()
+            ui.backupError = false
+            ui.backupMessage = "Restaurado. Estado anterior guardado en \(safety.lastPathComponent)."
+        } catch {
+            ui.backupError = true
+            ui.backupMessage = "Error: \(error.localizedDescription)"
+        }
+    }
+}

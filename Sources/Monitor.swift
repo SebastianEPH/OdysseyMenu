@@ -1,0 +1,154 @@
+import AppKit
+import SwiftUI
+
+struct Control: Identifiable { let id: UInt8; var cur: Double; var max: Int }
+
+// MARK: - Presets (guardados en ~/.odysseymenu/presets.json)
+
+struct Preset: Codable, Identifiable, Hashable {
+    var id = UUID()
+    var name: String
+    var brightness: Double   // % del máximo del monitor
+    var contrast: Double     // % del máximo del monitor
+    var dim: Double          // atenuación por software, 5…100
+    var warm: Double         // tono cálido por software, 0…100
+
+    static let defaults: [Preset] = [
+        Preset(name: "☀️ Máx", brightness: 100, contrast: 100, dim: 100, warm: 0),
+        Preset(name: "🌤 Día", brightness: 70, contrast: 75, dim: 100, warm: 0),
+        Preset(name: "🌙 Noche", brightness: 10, contrast: 60, dim: 80, warm: 40),
+        Preset(name: "🕯 Cueva", brightness: 0, contrast: 50, dim: 40, warm: 70),
+    ]
+}
+
+enum PresetStore {
+    static var url: URL { ConfigDir.root.appendingPathComponent("presets.json") }
+
+    static func load() -> [Preset] {
+        guard let data = try? Data(contentsOf: url),
+              let list = try? JSONDecoder().decode([Preset].self, from: data) else { return Preset.defaults }
+        return list
+    }
+
+    static func save(_ list: [Preset]) {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        guard let data = try? encoder.encode(list) else { return }
+        try? data.write(to: url, options: .atomic)
+        try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
+    }
+}
+
+// MARK: - Monitor (DDC/CI + atenuación por software)
+
+@MainActor
+final class Monitor: ObservableObject {
+    @Published var nombre = "—"
+    @Published var info = ""
+    @Published var ctrls: [UInt8: Control] = [:]
+    @Published var dim: Double = 100
+    @Published var calido: Double = 0
+    @Published var scan: [(UInt8, Int, Int)] = []
+    @Published var escaneando = false
+    @Published var hdr = ""
+    @Published var log = ""
+    @Published var tab = UserDefaults.standard.integer(forKey: "tab") {
+        didSet { UserDefaults.standard.set(tab, forKey: "tab") }
+    }
+    @Published var rawCode = "10"
+    @Published var rawVal = ""
+    @Published var presets: [Preset] = PresetStore.load()
+    @Published var newPresetName = ""
+    @Published var launchAtLogin = LoginItem.isEnabled {
+        didSet { LoginItem.set(launchAtLogin) }
+    }
+
+    let principales: [UInt8] = [0x10, 0x12, 0x62, 0x16, 0x18, 0x1A, 0x14, 0x0C, 0x87, 0x8A, 0x72, 0xDC, 0x60, 0xD6, 0x8D]
+
+    init() {
+        // La primera vez, la app queda configurada para abrirse al iniciar sesión.
+        if !UserDefaults.standard.bool(forKey: "loginItemConfigured") {
+            UserDefaults.standard.set(true, forKey: "loginItemConfigured")
+            launchAtLogin = true
+        }
+    }
+
+    func cargar() {
+        let codes = principales
+        DispatchQueue.global().async {
+            var r: [UInt8: Control] = [:]
+            for c in codes {
+                if let (v, m) = DDC.shared.get(c), m > 0 || c == 0x60 || c == 0xDC { r[c] = Control(id: c, cur: Double(v), max: m) }
+            }
+            let info = Self.sysInfo()
+            DispatchQueue.main.async {
+                self.ctrls = r; self.info = info.1; self.nombre = info.0
+                if let s = NSScreen.screens.first(where: { $0.localizedName.contains("Odyssey") || $0 != NSScreen.screens.last }) {
+                    self.hdr = "EDR potencial: \(String(format: "%.1f", s.maximumPotentialExtendedDynamicRangeColorComponentValue))x · actual: \(String(format: "%.1f", s.maximumExtendedDynamicRangeColorComponentValue))x"
+                }
+                self.log = DDC.shared.available ? "DDC conectado · \(r.count) controles" : "⚠️ Sin DDC (¿monitor desconectado o DDC/CI apagado?)"
+            }
+        }
+    }
+
+    nonisolated static func sysInfo() -> (String, String) {
+        let p = Process(); p.executableURL = URL(fileURLWithPath: "/usr/sbin/system_profiler")
+        p.arguments = ["SPDisplaysDataType"]; let o = Pipe(); p.standardOutput = o
+        try? p.run(); p.waitUntilExit()
+        let t = String(data: o.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8) ?? ""
+        var name = "Monitor externo"; var lines: [String] = []; var on = false
+        for l in t.split(separator: "\n") {
+            let s = l.trimmingCharacters(in: .whitespaces)
+            let ind = l.prefix { $0 == " " }.count
+            if ind == 8 && s.hasSuffix(":") { on = !s.hasPrefix("Color LCD"); if on { name = String(s.dropLast()) }; continue }
+            if on && ind > 8 { lines.append(s) }
+        }
+        return (name, lines.joined(separator: "\n"))
+    }
+
+    func set(_ c: UInt8, _ v: Double) {
+        DispatchQueue.global().async { DDC.shared.set(c, Int(v)) }
+    }
+
+    func apply(_ p: Preset) {
+        for (k, v) in [(UInt8(0x10), p.brightness), (0x12, p.contrast)] {
+            if let m = ctrls[k]?.max { let val = (v / 100 * Double(m)).rounded(); ctrls[k]?.cur = val; set(k, val) }
+        }
+        dim = p.dim; calido = p.warm; Gamma.dim(p.dim / 100, warm: p.warm / 100)
+    }
+
+    private func percent(_ code: UInt8) -> Double {
+        guard let c = ctrls[code], c.max > 0 else { return 0 }
+        return (c.cur / Double(c.max) * 100).rounded()
+    }
+
+    /// Guarda los valores actuales como un preset nuevo.
+    func saveCurrentAsPreset() {
+        let name = newPresetName.trimmingCharacters(in: .whitespaces)
+        guard !name.isEmpty else { return }
+        presets.append(Preset(name: name, brightness: percent(0x10), contrast: percent(0x12), dim: dim, warm: calido))
+        PresetStore.save(presets)
+        newPresetName = ""
+    }
+
+    func delete(_ p: Preset) {
+        presets.removeAll { $0.id == p.id }
+        PresetStore.save(presets)
+    }
+
+    func restoreDefaultPresets() {
+        presets = Preset.defaults
+        PresetStore.save(presets)
+    }
+
+    func reloadPresets() { presets = PresetStore.load() }
+
+    func escanear() {
+        escaneando = true; scan = []
+        DispatchQueue.global().async {
+            var r: [(UInt8, Int, Int)] = []
+            for c in UInt8(0x01)...UInt8(0xFF) { if let (v, m) = DDC.shared.get(c) { r.append((c, v, m)) } }
+            DispatchQueue.main.async { self.scan = r; self.escaneando = false }
+        }
+    }
+}

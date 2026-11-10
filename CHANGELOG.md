@@ -1,0 +1,39 @@
+# Cambios
+
+## [1.0.0] - 2026-11-10
+
+Primera versión pública. Antes se llamaba «MonitorBrillo» y era de uso personal.
+
+### Agregado
+- **Nombre e ícono nuevos: Odyssey Menu**, con un ícono propio (monitor curvo con un sol). Identificador `io.github.sebastianeph.odysseymenu`.
+- **Panel nativo (`NSStatusItem` + `NSPopover`)**: se ajusta solo al contenido de cada pestaña, sin estirarse ni dejar espacios vacíos.
+- **Configuración (⚙︎ / ⌘,)** dentro del mismo panel:
+  - **Ícono** de la barra de menús, con 7 opciones: Odyssey (por defecto), Sol, Monitor, Destello, Luna, Perilla y Personalizado (cualquier PNG/JPEG/TIFF/HEIC). Los íconos del sistema se adaptan al modo claro y oscuro.
+  - **Abrir al iniciar sesión** (activado la primera vez).
+  - **Actualizaciones**: versión instalada, botón «Buscar actualizaciones» o «Actualizar ahora», y opción para buscar sola al abrir el panel. Cuando hay una versión nueva, el engranaje muestra un punto naranja.
+  - **Presets**: restaurar los presets de fábrica y abrir `presets.json`.
+  - **Backup**: Crear backup, Guardar en…, Restaurar… y abrir la carpeta.
+- **Presets propios**: en la pestaña Imagen, escribe un nombre y pulsa «Guardar actual» para guardar el brillo, el contraste, la atenuación y el tono cálido actuales. Clic derecho sobre un preset para eliminarlo. Al pasar el mouse se ven sus valores.
+- **Carpeta personal `~/.odysseymenu`** (como `~/.ssh`), con carpetas 700 y archivos 600:
+  | Ruta | Contenido |
+  |---|---|
+  | `presets.json` | Presets (al principio, los 4 de fábrica) |
+  | `icons/` | Ícono personalizado |
+  | `backups/` | Backups `.zip` |
+- **Backup y restauración**: un `.zip` con `presets.json`, `icons/` y `settings.json` (versión, fecha y preferencias: ícono, buscar actualizaciones y pestaña seleccionada). Antes de restaurar se guarda automáticamente `antes-de-restaurar-….zip`, y se valida que el archivo sea un backup de Odyssey Menu.
+- **Botón Salir (⏻ / ⌘Q)**, que restaura la atenuación por software al cerrar. La atenuación también se restaura al actualizar o si macOS cierra la app.
+- Compilación universal, `.dmg` y `.zip` generados por GitHub Actions, con checksums SHA-256.
+
+### Cambiado
+- La pestaña que elegiste (Imagen, Color, Avanzado o Info) se recuerda entre aperturas.
+- El mensaje sin DDC ahora menciona también que el monitor puede estar desconectado.
+- El código se separó en `DDC.swift`, `Monitor.swift`, `Panel.swift`, `Support.swift` y `App.swift`.
+
+### Quitado
+- Los presets fijos en el código. Ahora viven en `presets.json` y se pueden editar.
+- El botón de texto «Salir». Lo reemplaza el botón ⏻ del pie.
+
+### QA
+- Backup → restaurar: se creó el backup, se restauró y se generó la copia previa automática. Los permisos quedaron en 700/600.
+- El control DDC es el mismo de MonitorBrillo, sin cambios en `DDC.swift`. No se pudo probar con el monitor porque no estaba conectado.
+- Para desarrolladores: `ODYSSEYMENU_QA=1` recorre pestañas y configuración, y `ODYSSEYMENU_QA_BACKUP=1` prueba backup y restauración.
