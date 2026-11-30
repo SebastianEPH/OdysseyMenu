@@ -18,6 +18,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         ConfigDir.prepare()
         monitor.reloadPresets()
         Resolution.startWatching()
+        BrightnessKeys.monitor = monitor
+        BrightnessKeys.start()
 
         let env = ProcessInfo.processInfo.environment
         // QA: ODYSSEYMENU_QA_BACKUP=1 crea un backup, lo restaura, imprime el resultado y sale.
@@ -86,7 +88,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
             if let d = info["dim"].flatMap(Double.init) { monitor.dim = d }
             if let w = info["warm"].flatMap(Double.init) { monitor.calido = w }
             Gamma.dim(monitor.dim / 100, warm: monitor.calido / 100)
+        case "brightnessKeys":
+            BrightnessKeys.enabled = info["on"] == "1"
+            if info["on"] == "1" && !BrightnessKeys.trusted { BrightnessKeys.requestPermission() }
         case "reload":
+            BrightnessKeys.invalidate()
             MenuBarIcon.clearCache(); refreshIcon(); monitor.reloadPresets(); monitor.cargar()
         case "panel":
             toggle()

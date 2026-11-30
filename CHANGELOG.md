@@ -1,5 +1,15 @@
 # Cambios
 
+## [1.4.0] - 2026-11-30
+
+### Agregado
+- **Teclas de brillo del teclado para el monitor externo**: con el puntero sobre el monitor, las teclas de brillo cambian su brillo por DDC y muestran un indicador en pantalla. Sobre la pantalla de la Mac funcionan como siempre. ⌥⇧ + tecla = paso fino.
+  - Requiere el permiso de **Accesibilidad**. Se activa solo en cuanto se concede.
+  - Interruptor en Configuración y `odysseymenu brightness-keys on|off`.
+
+### Notas
+- Como la app no está firmada con un certificado de desarrollador, macOS puede pedir de nuevo el permiso de Accesibilidad tras cada actualización.
+
 ## [1.3.2] - 2026-11-30
 
 ### Corregido

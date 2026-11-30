@@ -86,6 +86,9 @@ enum CLI {
         case "icon", "icono": try icon(a)
         case "login": try login(a)
         case "auto-update": try flag("autoCheckUpdates", a)
+        case "brightness-keys", "teclas-brillo":
+            if let v = try onOff(a) { try requireApp(); RemoteCommand.send("brightnessKeys", ["on": v ? "1" : "0"]); defaults.set(v, forKey: "brightnessKeys") }
+            print("teclas de brillo: \(defaults.object(forKey: "brightnessKeys") as? Bool ?? true ? "on" : "off")")
         case "backup": try backup(a)
         case "update", "actualizar": try update(a)
         case "app": try app(a)
@@ -149,6 +152,7 @@ enum CLI {
             value = min(max(0, value), Double(m))
         }
         try ddcSet(code, Int(value.rounded()))
+        if code == 0x10 { RemoteCommand.send("reload") }
         print("\(name(of: code)): \(Int(value.rounded()))")
     }
 
@@ -413,6 +417,7 @@ enum CLI {
       icon [nombre|ruta.png]       Ícono de la barra
       login [on|off]               Abrir al iniciar sesión
       auto-update [on|off]         Buscar actualizaciones al abrir el panel
+      brightness-keys [on|off]     Teclas de brillo → monitor externo (requiere Accesibilidad)
       backup list | create [ruta] | restore <ruta>
 
     RESOLUCIÓN

@@ -25,6 +25,7 @@ struct Panel: View {
     @StateObject private var updater = Updater()
     @StateObject private var ui = UIState()
     @AppStorage("autoCheckUpdates") private var autoCheckUpdates = true
+    @AppStorage("brightnessKeys") private var brightnessKeys = true
 
     var body: some View {
         Group {
@@ -223,6 +224,7 @@ struct SettingsView: View {
     @ObservedObject var updater: Updater
     @AppStorage("icon") private var icon = AppIcon.odyssey.rawValue
     @AppStorage("autoCheckUpdates") private var autoCheckUpdates = true
+    @AppStorage("brightnessKeys") private var brightnessKeys = true
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -266,6 +268,14 @@ struct SettingsView: View {
             Divider()
             Text("General").font(.subheadline.bold())
             Toggle("Abrir al iniciar sesión", isOn: $m.launchAtLogin)
+            Toggle("Teclas de brillo controlan el monitor externo", isOn: Binding(
+                get: { brightnessKeys }, set: { brightnessKeys = $0; BrightnessKeys.enabled = $0 }))
+            if brightnessKeys && !BrightnessKeys.trusted {
+                HStack {
+                    Text("Necesita el permiso de Accesibilidad.").font(.caption).foregroundStyle(.orange)
+                    Button("Dar permiso") { BrightnessKeys.requestPermission() }.controlSize(.small)
+                }
+            }
 
             Divider()
             Text("Actualizaciones").font(.subheadline.bold())
