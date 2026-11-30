@@ -122,9 +122,17 @@ enum CLI {
 
     static func hex(_ c: UInt8) -> String { String(format: "%02X", c) }
 
-    static func ddcSet(_ code: UInt8, _ v: Int) throws {
+    /// Escribe y, para controles legibles, comprueba que el monitor lo aplicó (reintenta hasta 3 veces).
+    static func ddcSet(_ code: UInt8, _ v: Int, verify: Bool = true) throws {
         try requireDDC()
-        guard DDC.shared.set(code, v) else { throw CLIError(message: "el monitor no aceptó la escritura en 0x\(hex(code))") }
+        let readable: Set<UInt8> = [0x10, 0x12, 0x62, 0x16, 0x18, 0x1A, 0x87, 0x0C, 0x14]
+        for attempt in 0..<3 {
+            guard DDC.shared.set(code, v) else { throw CLIError(message: "el monitor no aceptó la escritura en 0x\(hex(code))") }
+            guard verify, readable.contains(code) else { return }
+            usleep(300_000)
+            if let (cur, _) = DDC.shared.get(code, patient: true), cur == v { return }
+            if attempt == 2 { throw CLIError(message: "el monitor no aplicó 0x\(hex(code)) = \(v)") }
+        }
     }
 
     static func get(_ control: String, json: Bool) throws {

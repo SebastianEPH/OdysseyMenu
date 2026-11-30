@@ -1,5 +1,12 @@
 # Cambios
 
+## [1.7.1] - 2026-11-30
+
+### Corregido
+- Algunos cambios de brillo y contraste no llegaban al monitor (el panel decía 100 % y el monitor seguía bajo). Se vuelve a escribir cada orden dos veces, hay una pausa de 120 ms entre órdenes y, al soltar la barra, se reenvía el valor final.
+- `odysseymenu set` comprueba que el monitor aplicó el valor y reintenta hasta 3 veces.
+- La ventana del panel cambiaba de tamaño mientras cargaba y se desalineaba. Ahora las filas aparecen desde el principio (atenuadas hasta tener su valor) y el indicador de carga está junto al botón de recargar.
+
 ## [1.7.0] - 2026-11-30
 
 ### Cambiado

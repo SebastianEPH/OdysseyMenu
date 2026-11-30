@@ -202,7 +202,12 @@ final class DDCWriter: @unchecked Sendable {
     private let lock = NSLock()
     private var pending: [UInt8: Int] = [:]
     private var order: [UInt8] = []
+    private var lastSent: [UInt8: Int] = [:]
     private var running = false
+    /// Pausa entre órdenes: si llegan muy seguidas, el monitor descarta las siguientes.
+    private let gap: useconds_t = 120_000
+    /// Tras dejar de mover la barra, se reenvía el valor final para asegurar que se aplicó.
+    private let settle: TimeInterval = 0.6
 
     func enqueue(_ code: UInt8, _ value: Int) {
         lock.lock()
@@ -215,13 +220,27 @@ final class DDCWriter: @unchecked Sendable {
     }
 
     private func drain() {
+        var sent: [UInt8: Int] = [:]
         while true {
             lock.lock()
-            guard !order.isEmpty else { running = false; lock.unlock(); return }
+            if order.isEmpty {
+                running = false
+                lock.unlock()
+                break
+            }
             let code = order.removeFirst()
             let value = pending.removeValue(forKey: code)
             lock.unlock()
-            if let value { DDC.shared.set(code, value) }
+            if let value { DDC.shared.set(code, value); sent[code] = value; usleep(gap) }
+        }
+        // Confirmación: reenvía los valores finales una vez, pasado un momento sin cambios.
+        DispatchQueue.global(qos: .userInitiated).asyncAfter(deadline: .now() + settle) {
+            self.lock.lock()
+            let busy = self.running
+            for (code, value) in sent where self.pending[code] == nil { self.lastSent[code] = value }
+            self.lock.unlock()
+            guard !busy else { return }
+            for (code, value) in sent.sorted(by: { $0.key < $1.key }) { DDC.shared.set(code, value); usleep(self.gap) }
         }
     }
 }

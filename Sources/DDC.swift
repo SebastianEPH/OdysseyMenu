@@ -38,7 +38,6 @@ final class DDC {
         for _ in 0..<2 {
             ok = d.withUnsafeMutableBytes { IOAVServiceWriteI2C(svc, 0x37, 0x51, $0.baseAddress!, UInt32($0.count)) } == KERN_SUCCESS
             usleep(10_000)
-            if ok { break }
         }
         return ok
     }

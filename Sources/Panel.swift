@@ -13,7 +13,13 @@ struct Fila: View {
     @ObservedObject var m: Monitor
     let code: UInt8; let titulo: String; let icono: String
     var body: some View {
-        if let c = m.ctrls[code], c.max > 0 {
+        if m.cargando && m.ctrls[code] == nil {
+            // Misma altura que la fila real, para que la ventana no cambie de tamaño al cargar.
+            VStack(alignment: .leading, spacing: 2) {
+                HStack { Image(systemName: icono).frame(width: 18); Text(titulo); Spacer(); Text("—").foregroundStyle(.secondary) }
+                Slider(value: .constant(0), in: 0...1).disabled(true)
+            }.opacity(0.4)
+        } else if let c = m.ctrls[code], c.max > 0 {
             VStack(alignment: .leading, spacing: 2) {
                 HStack {
                     Image(systemName: icono).frame(width: 18); Text(titulo); Spacer()
@@ -59,6 +65,7 @@ struct Panel: View {
                 Image(nsImage: AppIcon.current.image ?? NSImage()).resizable().scaledToFit().frame(width: 22, height: 22)
                 Text(m.nombre).font(.headline).lineLimit(1)
                 Spacer()
+                if m.cargando { ProgressView().controlSize(.small).help("Leyendo el monitor…") }
                 Button { m.cargar() } label: { Image(systemName: "arrow.clockwise") }
                     .buttonStyle(.borderless).help("Volver a leer el monitor")
             }
@@ -112,17 +119,18 @@ struct Panel: View {
                            in: 0...Double(b.max))
                 }
             } else {
-                Cargando(texto: "Leyendo el monitor…")
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack { Image(systemName: "sun.and.horizon.fill").frame(width: 18); Text("Brillo + contraste"); Spacer(); Text("—").foregroundStyle(.secondary) }
+                    Slider(value: .constant(0), in: 0...1).disabled(true)
+                }.opacity(0.4)
             }
         }
     }
 
     private var imagen: some View {
         VStack(alignment: .leading, spacing: 10) {
-            if m.cargando && m.ctrls[0x10] == nil { Cargando() }
             Fila(m: m, code: 0x10, titulo: "Brillo (hardware)", icono: "sun.max.fill")
             Fila(m: m, code: 0x12, titulo: "Contraste", icono: "circle.lefthalf.filled")
-            if m.cargando && m.ctrls[0x10] != nil { Cargando() }
             Fila(m: m, code: 0x62, titulo: "Volumen", icono: "speaker.wave.2.fill")
             VStack(alignment: .leading, spacing: 2) {
                 HStack { Image(systemName: "moon.fill").frame(width: 18); Text("Atenuación extra (software)"); Spacer(); Text("\(Int(m.dim))%").foregroundStyle(.secondary) }
@@ -147,7 +155,6 @@ struct Panel: View {
 
     private var color: some View {
         VStack(alignment: .leading, spacing: 10) {
-            if m.cargando { Cargando() }
             Fila(m: m, code: 0x16, titulo: "Rojo", icono: "r.circle.fill")
             Fila(m: m, code: 0x18, titulo: "Verde", icono: "g.circle.fill")
             Fila(m: m, code: 0x1A, titulo: "Azul", icono: "b.circle.fill")
@@ -164,7 +171,6 @@ struct Panel: View {
 
     private var avanzado: some View {
         VStack(alignment: .leading, spacing: 8) {
-            if m.cargando { Cargando() }
             HStack {
                 Text("Entrada:")
                 ForEach([("DP", 15), ("HDMI1", 17), ("HDMI2", 18), ("USB-C", 27)], id: \.0) { n, v in
