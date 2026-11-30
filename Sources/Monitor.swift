@@ -74,24 +74,39 @@ final class Monitor: ObservableObject {
         }
     }
 
+    /// true mientras se leen los controles secundarios (color, avanzado…).
+    @Published var cargando = false
+
+    /// Carga en dos fases: brillo y contraste primero (lo que se usa al abrir el panel),
+    /// luego el resto de controles y, al final, la info del sistema.
     func cargar() {
-        let codes = principales
+        let first: [UInt8] = [0x10, 0x12]
+        let rest = principales.filter { !first.contains($0) }
+        cargando = true
         DispatchQueue.global().async {
-            var r: [UInt8: Control] = [:]
-            for c in codes {
-                if let (v, m) = DDC.shared.get(c), m > 0 || c == 0x60 || c == 0xDC { r[c] = Control(id: c, cur: Double(v), max: m) }
+            func read(_ codes: [UInt8]) -> [UInt8: Control] {
+                var r: [UInt8: Control] = [:]
+                for c in codes {
+                    if let (v, m) = DDC.shared.get(c), m > 0 || c == 0x60 || c == 0xDC { r[c] = Control(id: c, cur: Double(v), max: m) }
+                }
+                return r
             }
-            // Los controles aparecen primero; la info del sistema (lenta) llega después.
-            DispatchQueue.main.async { self.ctrls = r }
+            let a = read(first)
+            DispatchQueue.main.async { self.ctrls.merge(a) { $1 } }
+            let b = read(rest)
+            DispatchQueue.main.async {
+                self.ctrls = a.merging(b) { $1 }
+                self.cargando = false
+                self.log = DDC.shared.available ? "DDC conectado · \(self.ctrls.count) controles" : "⚠️ Sin DDC (¿monitor desconectado o DDC/CI apagado?)"
+            }
             let info = Self.sysInfo()
             let report = MonitorReport.build()
             DispatchQueue.main.async {
                 self.report = report
-                self.ctrls = r; self.info = info.1; self.nombre = info.0
+                self.info = info.1; self.nombre = info.0
                 if let s = NSScreen.screens.first(where: { $0.localizedName.contains("Odyssey") || $0 != NSScreen.screens.last }) {
                     self.hdr = "EDR potencial: \(String(format: "%.1f", s.maximumPotentialExtendedDynamicRangeColorComponentValue))x · actual: \(String(format: "%.1f", s.maximumExtendedDynamicRangeColorComponentValue))x"
                 }
-                self.log = DDC.shared.available ? "DDC conectado · \(r.count) controles" : "⚠️ Sin DDC (¿monitor desconectado o DDC/CI apagado?)"
             }
         }
     }

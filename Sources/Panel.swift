@@ -1,6 +1,14 @@
 import AppKit
 import SwiftUI
 
+struct Cargando: View {
+    var texto = "Cargando controles…"
+    var body: some View {
+        HStack(spacing: 6) { ProgressView().controlSize(.small); Text(texto).font(.caption).foregroundStyle(.secondary) }
+            .frame(maxWidth: .infinity, alignment: .center).padding(.vertical, 4)
+    }
+}
+
 struct Fila: View {
     @ObservedObject var m: Monitor
     let code: UInt8; let titulo: String; let icono: String
@@ -92,6 +100,7 @@ struct Panel: View {
 
     private var imagen: some View {
         VStack(alignment: .leading, spacing: 10) {
+            if m.ctrls[0x10] == nil && m.cargando { Cargando(texto: "Leyendo el monitor…") }
             if let b = m.ctrls[0x10], b.max > 0, m.ctrls[0x12] != nil {
                 VStack(alignment: .leading, spacing: 2) {
                     HStack {
@@ -105,6 +114,7 @@ struct Panel: View {
             }
             Fila(m: m, code: 0x10, titulo: "Brillo (hardware)", icono: "sun.max.fill")
             Fila(m: m, code: 0x12, titulo: "Contraste", icono: "circle.lefthalf.filled")
+            if m.cargando && m.ctrls[0x10] != nil { Cargando() }
             Fila(m: m, code: 0x62, titulo: "Volumen", icono: "speaker.wave.2.fill")
             VStack(alignment: .leading, spacing: 2) {
                 HStack { Image(systemName: "moon.fill").frame(width: 18); Text("Atenuación extra (software)"); Spacer(); Text("\(Int(m.dim))%").foregroundStyle(.secondary) }
@@ -129,6 +139,7 @@ struct Panel: View {
 
     private var color: some View {
         VStack(alignment: .leading, spacing: 10) {
+            if m.cargando { Cargando() }
             Fila(m: m, code: 0x16, titulo: "Rojo", icono: "r.circle.fill")
             Fila(m: m, code: 0x18, titulo: "Verde", icono: "g.circle.fill")
             Fila(m: m, code: 0x1A, titulo: "Azul", icono: "b.circle.fill")
@@ -145,6 +156,7 @@ struct Panel: View {
 
     private var avanzado: some View {
         VStack(alignment: .leading, spacing: 8) {
+            if m.cargando { Cargando() }
             HStack {
                 Text("Entrada:")
                 ForEach([("DP", 15), ("HDMI1", 17), ("HDMI2", 18), ("USB-C", 27)], id: \.0) { n, v in
@@ -185,7 +197,7 @@ struct Panel: View {
     private var infoView: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 6) {
-                if m.report.isEmpty { Text("Cargando…").font(.caption) }
+                if m.report.isEmpty { Cargando(texto: "Leyendo la ficha del monitor…") }
                 ForEach(m.report.indices, id: \.self) { i in
                     let sec = m.report[i]
                     Text(sec.title).font(.caption.bold()).padding(.top, i == 0 ? 0 : 4)

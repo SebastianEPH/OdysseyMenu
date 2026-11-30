@@ -1,5 +1,11 @@
 # Cambios
 
+## [1.6.3] - 2026-11-30
+
+### Cambiado
+- El panel carga en dos fases: **brillo y contraste primero**, el resto de controles después y la ficha del monitor al final.
+- **Indicador de carga** («Cargando controles…» con un spinner) en cada pestaña mientras se leen los datos, en lugar de que aparezcan de golpe.
+
 ## [1.6.2] - 2026-11-30
 
 ### Corregido
