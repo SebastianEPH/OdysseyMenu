@@ -47,6 +47,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         popover.delegate = self
 
         refreshIcon()
+        observers.append(DistributedNotificationCenter.default().addObserver(
+            forName: RemoteCommand.name, object: nil, queue: .main) { [weak self] note in
+            let info = note.userInfo as? [String: String] ?? [:]
+            MainActor.assumeIsolated { self?.handleRemote(info) }
+        })
         observers.append(NotificationCenter.default.addObserver(
             forName: UserDefaults.didChangeNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.refreshIcon() }
@@ -68,6 +73,33 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
             }
         }
     }
+
+    /// Órdenes que llegan desde `odysseymenu` en la terminal.
+    func handleRemote(_ info: [String: String]) {
+        switch info["cmd"] {
+        case "software":
+            if let d = info["dim"].flatMap(Double.init) { monitor.dim = d }
+            if let w = info["warm"].flatMap(Double.init) { monitor.calido = w }
+            Gamma.dim(monitor.dim / 100, warm: monitor.calido / 100)
+        case "reload":
+            MenuBarIcon.clearCache(); refreshIcon(); monitor.reloadPresets(); monitor.cargar()
+        case "panel":
+            toggle()
+        case "update":
+            let updater = Updater()
+            updater.check()
+            Task { @MainActor in
+                while updater.status == .checking { try? await Task.sleep(for: .milliseconds(200)) }
+                if case .available = updater.status { updater.install() }
+            }
+            remoteUpdater = updater
+        case "quit":
+            Gamma.reset(); NSApp.terminate(nil)
+        default: break
+        }
+    }
+
+    private var remoteUpdater: Updater?
 
     func refreshIcon() {
         let image = MenuBarIcon.image(for: AppIcon.current)
@@ -93,7 +125,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     }
 }
 
+/// Punto de entrada: con argumentos funciona como comando de terminal; sin ellos, abre la app.
 @main
+enum Entry {
+    static func main() {
+        if CLI.shouldRun { CLI.run() }
+        OdysseyMenuApp.main()
+    }
+}
+
 struct OdysseyMenuApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
 

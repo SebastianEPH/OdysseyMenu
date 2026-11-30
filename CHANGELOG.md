@@ -1,5 +1,17 @@
 # Cambios
 
+## [1.1.0] - 2026-11-30
+
+### Agregado
+- **Modo terminal (`odysseymenu`)**: el mismo ejecutable acepta órdenes y sale sin abrir el panel.
+  - Monitor: `status`, `list`, `get`, `set` (valor, `%`, `+N`, `-N`), atajos como `odysseymenu brillo 70`, `input`, `on`/`off`, `reset-color`, `scan`, `info`.
+  - Software (con la app abierta): `dim`, `warm`, `reset-software`.
+  - `preset list|apply|save|delete|reset`, `icon`, `login`, `auto-update`, `backup list|create|restore`.
+  - `update [install]`, `app status|open|quit|panel`, `version`, `help`.
+  - Salida `--json` y códigos de salida (0 ok, 1 error, 2 uso, 3 sin DDC, 4 app cerrada).
+- La app escucha las órdenes de la terminal: aplica atenuación y tono, recarga ícono y presets, se actualiza o se cierra.
+- `install.sh` crea el enlace `odysseymenu` en `/opt/homebrew/bin` (o `~/.local/bin`).
+
 ## [1.0.0] - 2026-11-10
 
 Primera versión pública. Antes se llamaba «MonitorBrillo» y era de uso personal.

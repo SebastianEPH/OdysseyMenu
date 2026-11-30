@@ -17,6 +17,27 @@
 - **Actualización** con un clic desde el último release de GitHub.
 - **Carpeta personal `~/.odysseymenu`** con presets, íconos y backups (permisos 700/600, como `~/.ssh`).
 
+## Terminal
+
+La misma app funciona como comando. `./install.sh` crea el enlace `odysseymenu` en `/opt/homebrew/bin` (o `~/.local/bin`). Si instalaste desde el `.dmg`:
+
+```sh
+ln -sf /Applications/OdysseyMenu.app/Contents/MacOS/OdysseyMenu /opt/homebrew/bin/odysseymenu
+```
+
+```sh
+odysseymenu status               # todos los valores
+odysseymenu brillo 70            # o 70%, +10, -5
+odysseymenu volumen              # leer
+odysseymenu input hdmi1
+odysseymenu preset apply noche
+odysseymenu dim 60               # atenuación por software (app abierta)
+odysseymenu status --json
+odysseymenu help                 # todas las órdenes
+```
+
+Códigos de salida: `0` ok, `1` error, `2` uso incorrecto, `3` sin DDC, `4` la orden necesita la app abierta.
+
 ## Requisitos
 
 - macOS 14 o superior, en Apple Silicon (el DDC usa `IOAVService`).
