@@ -13,7 +13,7 @@ struct Fila: View {
     @ObservedObject var m: Monitor
     let code: UInt8; let titulo: String; let icono: String
     var body: some View {
-        if m.cargando && m.ctrls[code] == nil {
+        if m.cargando && m.ctrls[code] == nil && !m.unsupported.contains(code) && m.firstLoad {
             // Misma altura que la fila real, para que la ventana no cambie de tamaño al cargar.
             VStack(alignment: .leading, spacing: 2) {
                 HStack { Image(systemName: icono).frame(width: 18); Text(titulo); Spacer(); Text("—").foregroundStyle(.secondary) }
@@ -26,8 +26,10 @@ struct Fila: View {
                     Text("\(Int(c.cur))/\(c.max) · \(Int(c.cur / Double(c.max) * 100))%").monospacedDigit().foregroundStyle(.secondary)
                         .frame(width: 92, alignment: .trailing)
                 }
-                Slider(value: Binding(get: { m.ctrls[code]?.cur ?? 0 }, set: { m.ctrls[code]?.cur = $0.rounded(); m.set(code, $0.rounded()) }),
-                       in: 0...Double(c.max))
+                Slider(value: Binding(get: { m.ctrls[code]?.cur ?? 0 }, set: { m.ctrls[code]?.cur = $0.rounded() }),
+                       in: 0...Double(c.max)) { editing in
+                    if !editing, let v = m.ctrls[code]?.cur { m.set(code, v) }
+                }
             }
         }
     }
@@ -66,7 +68,7 @@ struct Panel: View {
                 Image(nsImage: AppIcon.current.image ?? NSImage()).resizable().scaledToFit().frame(width: 22, height: 22)
                 Text(m.nombre).font(.headline).lineLimit(1)
                 Spacer()
-                if m.cargando { ProgressView().controlSize(.small).help("Leyendo el monitor…") }
+                ProgressView().controlSize(.small).frame(width: 16, height: 16).opacity(m.cargando ? 1 : 0)
                 Button { m.cargar() } label: { Image(systemName: "arrow.clockwise") }
                     .buttonStyle(.borderless).help("Volver a leer el monitor")
             }
@@ -117,8 +119,10 @@ struct Panel: View {
                         Text("\(Int(b.cur / Double(b.max) * 100))%").monospacedDigit().foregroundStyle(.secondary)
                             .frame(width: 44, alignment: .trailing)
                     }
-                    Slider(value: Binding(get: { m.ctrls[0x10]?.cur ?? 0 }, set: { m.setLinked(0x10, $0.rounded()) }),
-                           in: 0...Double(b.max))
+                    Slider(value: Binding(get: { m.ctrls[0x10]?.cur ?? 0 }, set: { m.setLinked(0x10, $0.rounded(), send: false) }),
+                           in: 0...Double(b.max)) { editing in
+                        if !editing, let v = m.ctrls[0x10]?.cur { m.setLinked(0x10, v) }
+                    }
                 }
             } else {
                 VStack(alignment: .leading, spacing: 2) {

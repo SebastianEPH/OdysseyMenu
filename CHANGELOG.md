@@ -1,5 +1,14 @@
 # Cambios
 
+## [1.7.3] - 2026-11-30
+
+### Corregido
+- El panel se desalineaba durante la carga: aparecían filas provisionales de controles que el monitor no tiene y luego desaparecían, y el spinner movía la cabecera. Ahora solo hay filas provisionales en la primera carga, el spinner ocupa un hueco fijo y el tamaño se recalcula al terminar.
+- El contenido quedaba cortado por la izquierda: el tamaño de la ventana no contaba el margen interior.
+
+### Cambiado
+- Las barras envían la orden al monitor **al soltarlas**; mientras arrastras solo se mueve el número. Así no se acumulan órdenes y el cambio llega en cuanto el monitor lo acepta.
+
 ## [1.7.2] - 2026-11-30
 
 ### Corregido

@@ -16,11 +16,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     private var host: NSHostingController<Panel>?
     private var tabObserver: AnyCancellable?
     private var reportObserver: AnyCancellable?
+    private var loadObserver: AnyCancellable?
 
     func fitPopover() {
         guard let host else { return }
-        let size = host.sizeThatFits(in: NSSize(width: 360, height: 4000))
-        let rounded = NSSize(width: 360, height: ceil(size.height))
+        let size = host.sizeThatFits(in: NSSize(width: 4000, height: 4000))
+        let rounded = NSSize(width: ceil(size.width), height: ceil(size.height))
         if popover.contentSize != rounded { popover.contentSize = rounded }
     }
 
@@ -59,6 +60,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         self.host = host
         popover.contentViewController = host
         tabObserver = monitor.$tab.dropFirst().receive(on: DispatchQueue.main).sink { [weak self] _ in
+            DispatchQueue.main.async { MainActor.assumeIsolated { self?.fitPopover() } }
+        }
+        loadObserver = monitor.$cargando.dropFirst().filter { !$0 }.receive(on: DispatchQueue.main).sink { [weak self] _ in
             DispatchQueue.main.async { MainActor.assumeIsolated { self?.fitPopover() } }
         }
         reportObserver = monitor.$report.dropFirst().receive(on: DispatchQueue.main).sink { [weak self] _ in

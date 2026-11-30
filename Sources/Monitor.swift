@@ -76,9 +76,14 @@ final class Monitor: ObservableObject {
 
     /// true mientras se leen los controles secundarios (color, avanzado…).
     @Published var cargando = false
+    /// Códigos que el monitor no soporta (no se muestran ni como fila provisional).
+    @Published var unsupported: Set<UInt8> = []
+    /// true hasta que termina la primera lectura del monitor.
+    @Published var firstLoad = true
 
     /// Carga en dos fases: brillo y contraste primero (lo que se usa al abrir el panel),
     /// luego el resto de controles y, al final, la info del sistema.
+
     func cargar() {
         let first: [UInt8] = [0x10, 0x12]
         let rest = principales.filter { !first.contains($0) }
@@ -95,8 +100,11 @@ final class Monitor: ObservableObject {
             DispatchQueue.main.async { self.ctrls.merge(a) { $1 } }
             let b = read(rest)
             DispatchQueue.main.async {
-                self.ctrls = a.merging(b) { $1 }
+                let all = a.merging(b) { $1 }
+                self.unsupported = Set(self.principales.filter { all[$0] == nil })
+                self.ctrls = all
                 self.cargando = false
+                self.firstLoad = false
                 self.log = DDC.shared.available ? "DDC conectado · \(self.ctrls.count) controles" : "⚠️ Sin DDC (¿monitor desconectado o DDC/CI apagado?)"
             }
             let info = Self.sysInfo()
@@ -139,18 +147,17 @@ final class Monitor: ObservableObject {
     func set(_ c: UInt8, _ v: Double) { DDCWriter.shared.enqueue(c, Int(v)) }
 
     /// Como `set`, pero si es el brillo, pone el contraste en el mismo porcentaje.
-    func setLinked(_ code: UInt8, _ v: Double) {
+    func setLinked(_ code: UInt8, _ v: Double, send: Bool = true) {
         let old = ctrls[code]?.cur ?? v
         ctrls[code]?.cur = v
-        set(code, v)
+        if send { set(code, v) }
         guard code == 0x10, let bm = ctrls[0x10]?.max, bm > 0,
               let c = ctrls[0x12], c.max > 0 else { return }
         _ = old
         // Mismo porcentaje: brillo al 100 % = contraste al 100 %, brillo al 40 % = contraste al 40 %.
         let cv = (v / Double(bm) * Double(c.max)).rounded()
-        guard cv != c.cur else { return }
         ctrls[0x12]?.cur = cv
-        set(0x12, cv)
+        if send { set(0x12, cv) }
     }
 
     func apply(_ p: Preset) {
