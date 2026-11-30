@@ -172,9 +172,22 @@ struct Panel: View {
     private var infoView: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 6) {
-                Text(m.info.isEmpty ? "Cargando…" : m.info).font(.caption).textSelection(.enabled)
+                if m.report.isEmpty { Text("Cargando…").font(.caption) }
+                ForEach(m.report.indices, id: \.self) { i in
+                    let sec = m.report[i]
+                    Text(sec.title).font(.caption.bold()).padding(.top, i == 0 ? 0 : 4)
+                    ForEach(sec.rows.indices, id: \.self) { j in
+                        HStack(alignment: .top) {
+                            Text(sec.rows[j].0).foregroundStyle(.secondary).frame(width: 130, alignment: .leading)
+                            Text(sec.rows[j].1).textSelection(.enabled)
+                        }.font(.caption)
+                    }
+                }
+                Button("Copiar informe") {
+                    NSPasteboard.general.clearContents()
+                    NSPasteboard.general.setString(MonitorReport.text(m.report), forType: .string)
+                }.controlSize(.small)
                 Divider()
-                Text("HDR: \(m.hdr)").font(.caption)
                 Text("En modo HDR el monitor puede bloquear el brillo por DDC. Si el brillo no cambia, revisa en el OSD: Eco/Eye Saver/Brillo dinámico desactivados y DDC/CI activado.")
                     .font(.caption2).foregroundStyle(.secondary)
             }

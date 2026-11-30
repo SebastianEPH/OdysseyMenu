@@ -1,5 +1,16 @@
 # Cambios
 
+## [1.2.0] - 2026-11-30
+
+### Agregado
+- **Ficha completa del monitor** en la pestaña Info y en `odysseymenu info`, leída del EDID, de DDC y de macOS:
+  - Identificación: modelo, fabricante, número de serie, ID de producto y fecha de fabricación.
+  - Panel y color: tamaño, gamma, punto blanco (con su temperatura en K), primarios RGB y **cobertura de sRGB, Display P3 y Rec.2020**.
+  - HDR: formatos soportados, brillo máximo y colorimetría.
+  - macOS: resolución aparente y de renderizado (HiDPI), frecuencia, perfil de color y estado de HDR.
+  - DDC: versión MCCS, firmware, controlador y tecnología.
+- Botón «Copiar informe» en la pestaña Info.
+
 ## [1.1.0] - 2026-11-30
 
 ### Agregado

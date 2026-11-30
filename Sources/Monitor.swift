@@ -51,6 +51,7 @@ final class Monitor: ObservableObject {
     @Published var scan: [(UInt8, Int, Int)] = []
     @Published var escaneando = false
     @Published var hdr = ""
+    @Published var report: [MonitorReport.Section] = []
     @Published var log = ""
     @Published var tab = UserDefaults.standard.integer(forKey: "tab") {
         didSet { UserDefaults.standard.set(tab, forKey: "tab") }
@@ -82,6 +83,7 @@ final class Monitor: ObservableObject {
             }
             let info = Self.sysInfo()
             DispatchQueue.main.async {
+                self.report = MonitorReport.build()
                 self.ctrls = r; self.info = info.1; self.nombre = info.0
                 if let s = NSScreen.screens.first(where: { $0.localizedName.contains("Odyssey") || $0 != NSScreen.screens.last }) {
                     self.hdr = "EDR potencial: \(String(format: "%.1f", s.maximumPotentialExtendedDynamicRangeColorComponentValue))x · actual: \(String(format: "%.1f", s.maximumExtendedDynamicRangeColorComponentValue))x"

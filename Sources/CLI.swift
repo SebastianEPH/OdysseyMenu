@@ -78,7 +78,7 @@ enum CLI {
         case "on", "encender": try ddcSet(0xD6, 1); print("Pantalla encendida")
         case "reset-color": try ddcSet(0x08, 1); print("Colores de fábrica restaurados")
         case "scan", "escanear": try scan(json: json)
-        case "info": print(Monitor.sysInfo().0); print(Monitor.sysInfo().1)
+        case "info": print(MonitorReport.text(MonitorReport.build()))
         case "dim", "atenuar": try software(dim: arg(a, 0, "5-100"))
         case "warm", "calido": try software(warm: arg(a, 0, "0-100"))
         case "reset-software": try requireApp(); RemoteCommand.send("software", ["dim": "100", "warm": "0"]); print("Atenuación y tono restaurados")
