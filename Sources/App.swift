@@ -48,6 +48,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         popover.delegate = self
 
         refreshIcon()
+        observers.append(NotificationCenter.default.addObserver(
+            forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.monitor.refreshReport() }
+        })
         observers.append(DistributedNotificationCenter.default().addObserver(
             forName: RemoteCommand.name, object: nil, queue: .main) { [weak self] note in
             let info = note.userInfo as? [String: String] ?? [:]
@@ -113,6 +117,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
             popover.performClose(nil)
         } else {
             NSApp.activate(ignoringOtherApps: true)
+            monitor.refreshReport()
             popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
         }
     }

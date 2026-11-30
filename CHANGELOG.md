@@ -1,5 +1,10 @@
 # Cambios
 
+## [1.3.1] - 2026-11-30
+
+### Corregido
+- La pestaña Info mostraba la resolución, el perfil y el HDR de cuando se abrió la app. Ahora se actualiza al cambiar la configuración de pantallas y cada vez que se abre el panel.
+
 ## [1.3.0] - 2026-11-30
 
 ### Agregado

@@ -93,6 +93,14 @@ final class Monitor: ObservableObject {
         }
     }
 
+    /// Vuelve a leer la ficha (resolución, perfil, HDR…) sin recargar los controles DDC.
+    func refreshReport() {
+        DispatchQueue.global().async {
+            let r = MonitorReport.build()
+            DispatchQueue.main.async { self.report = r }
+        }
+    }
+
     nonisolated static func sysInfo() -> (String, String) {
         let p = Process(); p.executableURL = URL(fileURLWithPath: "/usr/sbin/system_profiler")
         p.arguments = ["SPDisplaysDataType"]; let o = Pipe(); p.standardOutput = o
