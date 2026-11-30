@@ -71,6 +71,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
                 { self.monitor.tab = 1 },
                 { self.monitor.tab = 2 },
                 { self.monitor.tab = 3 },
+                { self.monitor.tab = 4 },
                 { self.monitor.tab = 0 },
                 { NotificationCenter.default.post(name: .qaSettings, object: true) },
                 { NotificationCenter.default.post(name: .qaSettings, object: false) },

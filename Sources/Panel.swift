@@ -63,13 +63,14 @@ struct Panel: View {
                     .buttonStyle(.borderless).help("Volver a leer el monitor")
             }
             Picker("", selection: $m.tab) {
-                Text("Imagen").tag(0); Text("Color").tag(1); Text("Avanzado").tag(2); Text("Info").tag(3)
+                Text("Brillo").tag(0); Text("Imagen").tag(1); Text("Color").tag(2); Text("Avanzado").tag(3); Text("Info").tag(4)
             }
             .pickerStyle(.segmented).labelsHidden()
             switch m.tab {
-            case 0: imagen
-            case 1: color
-            case 2: avanzado
+            case 0: brillo
+            case 1: imagen
+            case 2: color
+            case 3: avanzado
             default: infoView
             }
             Divider()
@@ -98,9 +99,9 @@ struct Panel: View {
         .controlSize(.small)
     }
 
-    private var imagen: some View {
+    /// Pestaña principal: solo la barra combinada.
+    private var brillo: some View {
         VStack(alignment: .leading, spacing: 10) {
-            if m.ctrls[0x10] == nil && m.cargando { Cargando(texto: "Leyendo el monitor…") }
             if let b = m.ctrls[0x10], b.max > 0, m.ctrls[0x12] != nil {
                 VStack(alignment: .leading, spacing: 2) {
                     HStack {
@@ -110,8 +111,15 @@ struct Panel: View {
                     Slider(value: Binding(get: { m.ctrls[0x10]?.cur ?? 0 }, set: { m.setLinked(0x10, $0.rounded()) }),
                            in: 0...Double(b.max))
                 }
-                Divider()
+            } else {
+                Cargando(texto: "Leyendo el monitor…")
             }
+        }
+    }
+
+    private var imagen: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            if m.cargando && m.ctrls[0x10] == nil { Cargando() }
             Fila(m: m, code: 0x10, titulo: "Brillo (hardware)", icono: "sun.max.fill")
             Fila(m: m, code: 0x12, titulo: "Contraste", icono: "circle.lefthalf.filled")
             if m.cargando && m.ctrls[0x10] != nil { Cargando() }

@@ -1,5 +1,11 @@
 # Cambios
 
+## [1.7.0] - 2026-11-30
+
+### Cambiado
+- **Pestaña nueva «Brillo»** (la primera): solo la barra «Brillo + contraste».
+- La pestaña **Imagen** queda con los controles individuales: brillo, contraste, volumen, atenuación, tono cálido y presets.
+
 ## [1.6.3] - 2026-11-30
 
 ### Cambiado
