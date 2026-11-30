@@ -1,5 +1,10 @@
 # Cambios
 
+## [1.5.2] - 2026-11-30
+
+### Corregido
+- Los deslizadores (brillo, contraste, colores…) tardaban varios segundos en aplicarse: cada movimiento se encolaba como una orden DDC. Ahora solo se envía el último valor de cada control, y cada escritura correcta se hace una sola vez en lugar de dos.
+
 ## [1.5.1] - 2026-11-30
 
 ### Cambiado

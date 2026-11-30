@@ -116,9 +116,9 @@ final class Monitor: ObservableObject {
         return (name, lines.joined(separator: "\n"))
     }
 
-    func set(_ c: UInt8, _ v: Double) {
-        DispatchQueue.global().async { DDC.shared.set(c, Int(v)) }
-    }
+    /// Escribe por DDC sin acumular cola: si llegan muchos valores seguidos (un deslizador),
+    /// solo se envía el último de cada control.
+    func set(_ c: UInt8, _ v: Double) { DDCWriter.shared.enqueue(c, Int(v)) }
 
     /// Como `set`, pero si es el brillo y está activado, mueve el contraste en la misma proporción.
     func setLinked(_ code: UInt8, _ v: Double) {
@@ -172,6 +172,36 @@ final class Monitor: ObservableObject {
             var r: [(UInt8, Int, Int)] = []
             for c in UInt8(0x01)...UInt8(0xFF) { if let (v, m) = DDC.shared.get(c) { r.append((c, v, m)) } }
             DispatchQueue.main.async { self.scan = r; self.escaneando = false }
+        }
+    }
+}
+
+
+final class DDCWriter: @unchecked Sendable {
+    static let shared = DDCWriter()
+    private let lock = NSLock()
+    private var pending: [UInt8: Int] = [:]
+    private var order: [UInt8] = []
+    private var running = false
+
+    func enqueue(_ code: UInt8, _ value: Int) {
+        lock.lock()
+        if pending[code] == nil { order.append(code) }
+        pending[code] = value
+        let start = !running
+        running = true
+        lock.unlock()
+        if start { DispatchQueue.global(qos: .userInitiated).async { self.drain() } }
+    }
+
+    private func drain() {
+        while true {
+            lock.lock()
+            guard !order.isEmpty else { running = false; lock.unlock(); return }
+            let code = order.removeFirst()
+            let value = pending.removeValue(forKey: code)
+            lock.unlock()
+            if let value { DDC.shared.set(code, value) }
         }
     }
 }
