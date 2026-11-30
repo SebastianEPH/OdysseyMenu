@@ -76,8 +76,25 @@ enum Resolution {
         enforce()
     }
 
+    /// Pantallas conectadas en la última comprobación (para distinguir "abrir la tapa" de "el usuario cambió la resolución").
+    /// Tras abrir/cerrar la tapa, macOS puede cambiar el modo varias veces: durante este margen se reaplica.
+    private static var graceUntil = Date.distantPast
+    private static var lastDisplays: Set<CGDirectDisplayID> = []
+
+    static func onlineDisplays() -> Set<CGDirectDisplayID> {
+        var ids = [CGDirectDisplayID](repeating: 0, count: 16); var n: UInt32 = 0
+        CGGetOnlineDisplayList(16, &ids, &n)
+        return Set(ids.prefix(Int(n)))
+    }
+
+    /// Si cambiaron las pantallas conectadas (tapa, monitor), reaplica la fijada.
+    /// Si son las mismas, el cambio lo hizo el usuario: esa pasa a ser la fijada.
     static func enforce() {
+        let displays = onlineDisplays()
+        defer { lastDisplays = displays }
         guard let spec = locked, let cur = current() else { return }
-        if cur.id != spec { apply(spec) }
+        if displays != lastDisplays { graceUntil = Date().addingTimeInterval(6) }
+        guard cur.id != spec else { return }
+        if Date() < graceUntil { apply(spec) } else { locked = cur.id }
     }
 }

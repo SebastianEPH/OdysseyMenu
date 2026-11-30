@@ -1,5 +1,10 @@
 # Cambios
 
+## [1.3.2] - 2026-11-30
+
+### Corregido
+- La resolución fijada se reaplicaba también cuando el usuario la cambiaba a mano en Ajustes. Ahora solo se restaura cuando cambian las pantallas conectadas (abrir o cerrar la tapa, conectar un monitor), y si la cambias tú, esa pasa a ser la fijada.
+
 ## [1.3.1] - 2026-11-30
 
 ### Corregido
