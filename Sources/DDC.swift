@@ -47,8 +47,9 @@ final class DDC {
     func get(_ vcp: UInt8) -> (Int, Int)? {
         q.sync {
             guard let svc else { return nil }
-            for _ in 0..<3 {
-                guard write([0x82, 0x01, vcp]) else { continue }
+            // Tras una escritura, algunos Samsung tardan ~1 s en volver a responder lecturas.
+            for attempt in 0..<14 {
+                guard write([0x82, 0x01, vcp]) else { usleep(150_000); continue }
                 usleep(40_000)
                 var buf = [UInt8](repeating: 0, count: 12)
                 let r = buf.withUnsafeMutableBytes { IOAVServiceReadI2C(svc, 0x37, 0x51, $0.baseAddress!, 12) }
@@ -57,7 +58,7 @@ final class DDC {
                     if buf[3] != 0 { return nil }
                     return (Int(buf[8]) << 8 | Int(buf[9]), Int(buf[6]) << 8 | Int(buf[7]))
                 }
-                usleep(30_000)
+                usleep(attempt < 2 ? 40_000 : 200_000)
             }
             return nil
         }

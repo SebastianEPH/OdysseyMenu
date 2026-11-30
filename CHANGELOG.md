@@ -1,5 +1,10 @@
 # Cambios
 
+## [1.5.3] - 2026-11-30
+
+### Corregido
+- Las lecturas DDC reintentan hasta ~3 s: justo después de un cambio, el monitor tarda en volver a responder y `odysseymenu get` fallaba.
+
 ## [1.5.2] - 2026-11-30
 
 ### Corregido
