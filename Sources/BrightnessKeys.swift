@@ -97,7 +97,7 @@ enum BrightnessKeys {
     static func step(up: Bool, fine: Bool) {
         // Con «contraste junto al brillo», las teclas mueven la barra «Brillo general».
         if linkContrast, let m = monitor, m.ctrls[0x10] != nil, m.ctrls[0x12] != nil {
-            m.setGeneral(m.general + (up ? 1 : -1) * (fine ? 100.0 / 64 : 100.0 / 16))
+            m.setGeneral(m.general + (up ? 1 : -1) * (fine ? 100.0 / 64 : 100.0 / 16), send: true)
             BrightnessHUD.show(m.general / 100)
             return
         }

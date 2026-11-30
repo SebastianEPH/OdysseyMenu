@@ -1,5 +1,14 @@
 # Cambios
 
+## [1.8.1] - 2026-11-30
+
+### Cambiado
+- **«Brillo general» respeta tus ajustes individuales**: si cambias brillo o contraste por separado, la barra general mueve los dos juntos conservando su relación. Al subir, cada uno recorre la misma fracción de lo que le falta hasta el máximo; al bajar, los dos se reducen en la misma proporción. Barra al 100 % = ambos al máximo; al 0 % = ambos a 0.
+- La barra general se coloca en el mayor de los dos porcentajes al abrir el panel o tras un ajuste individual.
+
+### Quitado
+- Las curvas fijas de la 1.8.0 y su editor (`general curve|set|reset`).
+
 ## [1.8.0] - 2026-11-30
 
 ### Cambiado

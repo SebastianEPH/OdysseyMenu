@@ -28,7 +28,7 @@ struct Fila: View {
                 }
                 Slider(value: Binding(get: { m.ctrls[code]?.cur ?? 0 }, set: { m.ctrls[code]?.cur = $0.rounded() }),
                        in: 0...Double(c.max)) { editing in
-                    if !editing, let v = m.ctrls[code]?.cur { m.set(code, v) }
+                    if !editing, let v = m.ctrls[code]?.cur { m.set(code, v); if code == 0x10 || code == 0x12 { m.syncGeneral() } }
                 }
             }
         }
@@ -353,7 +353,6 @@ struct SettingsView: View {
                 Toggle("Bajar el contraste junto con el brillo", isOn: Binding(
                     get: { linkContrast }, set: { linkContrast = $0; BrightnessKeys.linkContrast = $0 })).padding(.leading, 16)
             }
-            GeneralCurveEditor()
             if brightnessKeys && !BrightnessKeys.trusted {
                 HStack {
                     Text("Necesita el permiso de Accesibilidad.").font(.caption).foregroundStyle(.orange)
@@ -487,40 +486,3 @@ struct SettingsView: View {
     }
 }
 
-
-/// Configuración de la barra «Brillo general»: mínimo, máximo y curva de brillo y contraste.
-struct GeneralCurveEditor: View {
-    @State private var v: [String: Double] = General.defaults.keys.reduce(into: [:]) { $0[$1] = General.value($1) }
-
-    private func row(_ title: String, _ k: String) -> some View {
-        HStack(spacing: 6) {
-            Text(title).frame(width: 70, alignment: .leading)
-            stepper("mín", "\(k)Min", 0...100, 5)
-            stepper("máx", "\(k)Max", 0...100, 5)
-            stepper("curva", "\(k)Curve", 0.3...3, 0.1)
-        }.font(.caption)
-    }
-
-    private func stepper(_ label: String, _ key: String, _ range: ClosedRange<Double>, _ step: Double) -> some View {
-        let full = "general." + key
-        return Stepper(value: Binding(get: { v[full] ?? 0 }, set: { v[full] = $0; General.set(full, $0) }), in: range, step: step) {
-            Text("\(label) \(step < 1 ? String(format: "%.1f", v[full] ?? 0) : "\(Int(v[full] ?? 0))")").monospacedDigit()
-        }.controlSize(.mini)
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text("Brillo general").font(.subheadline.bold())
-            row("Brillo", "b")
-            row("Contraste", "c")
-            HStack {
-                Text("Al 50 %: brillo \(Int(General.brightness.percent(50)))%, contraste \(Int(General.contrast.percent(50)))%")
-                    .font(.caption2).foregroundStyle(.secondary)
-                Spacer()
-                Button("Restablecer") { General.reset(); v = General.defaults.keys.reduce(into: [:]) { $0[$1] = General.value($1) } }
-                    .controlSize(.mini)
-            }
-        }
-        .id(v)
-    }
-}

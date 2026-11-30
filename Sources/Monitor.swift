@@ -148,21 +148,37 @@ final class Monitor: ObservableObject {
     func set(_ c: UInt8, _ v: Double) { DDCWriter.shared.enqueue(c, Int(v)) }
 
     /// Como `set`, pero si es el brillo, pone el contraste en el mismo porcentaje.
-    /// Posición de la barra «Brillo general» (0–100). Se deduce del brillo actual al cargar.
+    /// Posición de la barra «Brillo general» (0–100).
     @Published var general: Double = 50
+    /// Punto de partida del arrastre: (barra, brillo %, contraste %).
+    private var anchor: (g: Double, b: Double, c: Double)?
 
     func syncGeneral() {
-        guard let b = ctrls[0x10], b.max > 0 else { return }
-        general = General.brightness.position(for: b.cur / Double(b.max) * 100).rounded()
+        guard let b = ctrls[0x10], b.max > 0, let c = ctrls[0x12], c.max > 0 else { return }
+        general = max(b.cur / Double(b.max), c.cur / Double(c.max)) * 100
     }
 
-    /// Mueve la barra «Brillo general»: brillo y contraste, cada uno con su curva.
+    private func pct(_ code: UInt8) -> Double {
+        guard let c = ctrls[code], c.max > 0 else { return 0 }
+        return c.cur / Double(c.max) * 100
+    }
+
+    /// Mueve brillo y contraste juntos conservando su relación (los ajustes individuales se respetan):
+    /// al subir, cada uno recorre la misma fracción de lo que le falta hasta el 100 %;
+    /// al bajar, cada uno se reduce en la misma proporción. Barra 100 % = ambos al máximo, 0 % = ambos a 0.
     func setGeneral(_ p: Double, send: Bool = true) {
-        general = min(100, max(0, p))
         guard let b = ctrls[0x10], b.max > 0, let c = ctrls[0x12], c.max > 0 else { return }
-        let (bv, cv) = General.raw(general, bMax: b.max, cMax: c.max)
-        ctrls[0x10]?.cur = Double(bv); ctrls[0x12]?.cur = Double(cv)
-        if send { set(0x10, Double(bv)); set(0x12, Double(cv)) }
+        let a = anchor ?? (general, pct(0x10), pct(0x12))
+        if anchor == nil { anchor = a }
+        let g1 = min(100, max(0, p))
+        func move(_ v0: Double) -> Double {
+            if g1 >= a.g { return a.g >= 100 ? v0 : v0 + (100 - v0) * (g1 - a.g) / (100 - a.g) }
+            return a.g <= 0 ? v0 : v0 * g1 / a.g
+        }
+        general = g1
+        let bv = (move(a.b) / 100 * Double(b.max)).rounded(), cv = (move(a.c) / 100 * Double(c.max)).rounded()
+        ctrls[0x10]?.cur = bv; ctrls[0x12]?.cur = cv
+        if send { set(0x10, bv); set(0x12, cv); anchor = nil }
     }
 
     func apply(_ p: Preset) {

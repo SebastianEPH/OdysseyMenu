@@ -396,35 +396,25 @@ enum CLI {
         }
     }
 
-    /// `general 60` mueve brillo y contraste con sus curvas; `general curve` muestra la configuración;
-    /// `general set bMin=10 cCurve=1.3` la cambia; `general reset` la restablece.
+    /// `general 60`: lleva brillo y contraste juntos conservando su relación (100 = ambos al máximo).
     static func general(_ a: [String]) throws {
-        switch a.first?.lowercased() {
-        case nil, "curve", "curva":
-            let b = General.brightness, c = General.contrast
-            print("brillo:    mín \(Int(b.min))% · máx \(Int(b.max))% · curva \(b.curve)")
-            print("contraste: mín \(Int(c.min))% · máx \(Int(c.max))% · curva \(c.curve)")
-            for p in [100.0, 75, 50, 25, 0] { print("  \(Int(p))% → brillo \(Int(b.percent(p)))%, contraste \(Int(c.percent(p)))%") }
-        case "set":
-            for kv in a.dropFirst() {
-                let parts = kv.split(separator: "=")
-                guard parts.count == 2, let v = Double(parts[1]), General.defaults["general." + parts[0]] != nil else {
-                    throw CLIError(message: "uso: general set bMin=10 bMax=100 bCurve=1 cMin=0 cMax=100 cCurve=1.32", code: 2)
-                }
-                General.set("general." + parts[0], v)
-            }
-            try general(["curve"])
-        case "reset":
-            General.reset(); try general(["curve"])
-        case let s?:
-            guard let p = Double(s.replacingOccurrences(of: "%", with: "")), (0...100).contains(p) else { throw CLIError(message: "uso: general <0-100>", code: 2) }
-            try requireDDC()
-            guard let (_, bm) = DDC.shared.get(0x10, patient: true), let (_, cm) = DDC.shared.get(0x12, patient: true) else { throw CLIError(message: "no se pudo leer brillo/contraste") }
-            let (bv, cv) = General.raw(p, bMax: bm, cMax: cm)
-            try ddcSet(0x10, bv); try ddcSet(0x12, cv)
-            RemoteCommand.send("reload")
-            print("general \(Int(p))% → brillo \(bv)/\(bm), contraste \(cv)/\(cm)")
+        guard let s = a.first, let p = Double(s.replacingOccurrences(of: "%", with: "")), (0...100).contains(p) else {
+            throw CLIError(message: "uso: general <0-100>", code: 2)
         }
+        try requireDDC()
+        guard let (b0, bm) = DDC.shared.get(0x10, patient: true), let (c0, cm) = DDC.shared.get(0x12, patient: true), bm > 0, cm > 0 else {
+            throw CLIError(message: "no se pudo leer brillo/contraste")
+        }
+        let bp = Double(b0) / Double(bm) * 100, cp = Double(c0) / Double(cm) * 100
+        let g0 = max(bp, cp)
+        func move(_ v0: Double) -> Double {
+            if p >= g0 { return g0 >= 100 ? v0 : v0 + (100 - v0) * (p - g0) / (100 - g0) }
+            return g0 <= 0 ? v0 : v0 * p / g0
+        }
+        let bv = Int((move(bp) / 100 * Double(bm)).rounded()), cv = Int((move(cp) / 100 * Double(cm)).rounded())
+        try ddcSet(0x10, bv); try ddcSet(0x12, cv)
+        RemoteCommand.send("reload")
+        print("general \(Int(p))% → brillo \(bv)/\(bm), contraste \(cv)/\(cm)")
     }
 
     static func arg(_ a: [String], _ i: Int, _ what: String) throws -> String {
@@ -463,8 +453,7 @@ enum CLI {
       auto-update [on|off]         Buscar actualizaciones al abrir el panel
       brightness-keys [on|off]     Teclas de brillo → monitor externo (requiere Accesibilidad)
       link-contrast [on|off]       Las teclas de brillo mueven también el contraste
-      general <0-100>              Brillo general: brillo y contraste con sus curvas
-      general [curve|set k=v…|reset]  Ver o cambiar las curvas (bMin bMax bCurve cMin cMax cCurve)
+      general <0-100>              Brillo general: mueve brillo y contraste juntos conservando su relación
       backup list | create [ruta] | restore <ruta>
 
     RESOLUCIÓN
