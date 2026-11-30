@@ -1,5 +1,10 @@
 # Cambios
 
+## [1.5.0] - 2026-11-30
+
+### Agregado
+- **Contraste junto con el brillo**: al usar las teclas de brillo sobre el monitor externo, el contraste sube o baja el mismo paso proporcional. Activado por defecto; se cambia en Configuración o con `odysseymenu link-contrast on|off`.
+
 ## [1.4.0] - 2026-11-30
 
 ### Agregado

@@ -20,6 +20,14 @@ enum BrightnessKeys {
     private static var source: CFRunLoopSource?
     private static var retry: Timer?
     private static var level: (cur: Int, max: Int)?
+    private static var contrast: (cur: Int, max: Int)?
+
+    /// Bajar/subir el contraste junto con el brillo.
+    static let linkKey = "linkContrast"
+    static var linkContrast: Bool {
+        get { UserDefaults.standard.object(forKey: linkKey) as? Bool ?? true }
+        set { UserDefaults.standard.set(newValue, forKey: linkKey) }
+    }
     weak static var monitor: Monitor?
 
     static var trusted: Bool { AXIsProcessTrusted() }
@@ -88,14 +96,25 @@ enum BrightnessKeys {
 
     static func step(up: Bool, fine: Bool) {
         DispatchQueue.global().async {
-            let current = DispatchQueue.main.sync { level }
+            let (current, currentContrast, link) = DispatchQueue.main.sync { (level, contrast, linkContrast) }
             guard let (cur, max) = current ?? DDC.shared.get(0x10), max > 0 else { return }
-            let delta = Swift.max(1, Int((Double(max) / (fine ? 64 : 16)).rounded()))
+            let fraction = 1.0 / (fine ? 64 : 16)
+            let delta = Swift.max(1, Int((Double(max) * fraction).rounded()))
             let value = Swift.min(max, Swift.max(0, cur + (up ? delta : -delta)))
             DDC.shared.set(0x10, value)
+            // Contraste: el mismo paso proporcional, solo mientras el brillo realmente cambia.
+            var newContrast: (Int, Int)?
+            if link, value != cur, let (cc, cm) = currentContrast ?? DDC.shared.get(0x12), cm > 0 {
+                let cd = Swift.max(1, Int((Double(cm) * fraction).rounded()))
+                let cv = Swift.min(cm, Swift.max(0, cc + (up ? cd : -cd)))
+                usleep(20_000)
+                DDC.shared.set(0x12, cv)
+                newContrast = (cv, cm)
+            }
             DispatchQueue.main.async {
                 MainActor.assumeIsolated {
                     level = (value, max)
+                    if let newContrast { contrast = newContrast; monitor?.ctrls[0x12]?.cur = Double(newContrast.0) }
                     monitor?.ctrls[0x10]?.cur = Double(value)
                     BrightnessHUD.show(Double(value) / Double(max))
                 }
@@ -104,7 +123,7 @@ enum BrightnessKeys {
     }
 
     /// Olvida el valor en caché (otro programa o la terminal pudo cambiarlo).
-    static func invalidate() { level = nil }
+    static func invalidate() { level = nil; contrast = nil }
 }
 
 // MARK: - Indicador en pantalla

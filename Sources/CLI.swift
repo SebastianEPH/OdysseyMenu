@@ -86,6 +86,7 @@ enum CLI {
         case "icon", "icono": try icon(a)
         case "login": try login(a)
         case "auto-update": try flag("autoCheckUpdates", a)
+        case "link-contrast", "contraste-con-brillo": try flag("linkContrast", a)
         case "brightness-keys", "teclas-brillo":
             if let v = try onOff(a) { try requireApp(); RemoteCommand.send("brightnessKeys", ["on": v ? "1" : "0"]); defaults.set(v, forKey: "brightnessKeys") }
             print("teclas de brillo: \(defaults.object(forKey: "brightnessKeys") as? Bool ?? true ? "on" : "off")")
@@ -418,6 +419,7 @@ enum CLI {
       login [on|off]               Abrir al iniciar sesión
       auto-update [on|off]         Buscar actualizaciones al abrir el panel
       brightness-keys [on|off]     Teclas de brillo → monitor externo (requiere Accesibilidad)
+      link-contrast [on|off]       Las teclas de brillo mueven también el contraste
       backup list | create [ruta] | restore <ruta>
 
     RESOLUCIÓN
