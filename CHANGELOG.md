@@ -1,5 +1,10 @@
 # Cambios
 
+## [1.5.1] - 2026-11-30
+
+### Cambiado
+- El deslizador de **brillo del panel** también mueve el contraste en la misma proporción cuando «Bajar el contraste junto con el brillo» está activado (antes solo lo hacían las teclas).
+
 ## [1.5.0] - 2026-11-30
 
 ### Agregado

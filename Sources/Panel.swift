@@ -11,7 +11,7 @@ struct Fila: View {
                     Image(systemName: icono).frame(width: 18); Text(titulo); Spacer()
                     Text("\(Int(c.cur))/\(c.max) · \(Int(c.cur / Double(c.max) * 100))%").monospacedDigit().foregroundStyle(.secondary)
                 }
-                Slider(value: Binding(get: { m.ctrls[code]?.cur ?? 0 }, set: { m.ctrls[code]?.cur = $0.rounded(); m.set(code, $0.rounded()) }),
+                Slider(value: Binding(get: { m.ctrls[code]?.cur ?? 0 }, set: { m.setLinked(code, $0.rounded()) }),
                        in: 0...Double(c.max))
             }
         }
