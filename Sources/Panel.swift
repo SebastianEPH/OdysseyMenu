@@ -39,6 +39,12 @@ struct Fila: View {
 
 struct Panel: View {
     static let size = CGSize(width: 360, height: 480)
+    /// Alto compacto para la pestaña Brillo (solo una barra).
+    static let compactHeight: CGFloat = 178
+    /// La ventana se ajusta a este alto (lo fija AppDelegate).
+    nonisolated(unsafe) static var onHeight: ((CGFloat) -> Void)?
+
+    private var height: CGFloat { m.tab == 0 && !ui.showSettings ? Panel.compactHeight : Panel.size.height }
     @ObservedObject var m: Monitor
     @StateObject private var updater = Updater()
     @StateObject private var ui = UIState()
@@ -58,7 +64,9 @@ struct Panel: View {
         .frame(width: Panel.size.width - 28, alignment: .topLeading)
         .padding(14)
         // Tamaño fijo para todas las pestañas: si la ventana cambia de tamaño, macOS la recoloca y se desalinea.
-        .frame(width: Panel.size.width, height: Panel.size.height, alignment: .top)
+        .frame(width: Panel.size.width, height: height, alignment: .top)
+        .onChange(of: height) { _, h in Panel.onHeight?(h) }
+        .onAppear { Panel.onHeight?(height) }
         .onAppear {
             if m.ctrls.isEmpty { m.cargar() }
             if autoCheckUpdates && updater.status == .idle { updater.check() }
@@ -121,7 +129,7 @@ struct Panel: View {
             if let b = m.ctrls[0x10], b.max > 0, m.ctrls[0x12] != nil {
                 VStack(alignment: .leading, spacing: 2) {
                     HStack {
-                        Image(systemName: "sun.and.horizon.fill").frame(width: 18); Text("Brillo + contraste"); Spacer()
+                        Image(systemName: "sun.and.horizon.fill").frame(width: 18); Text("Brillo general"); Spacer()
                         Text("\(Int(b.cur / Double(b.max) * 100))%").monospacedDigit().foregroundStyle(.secondary)
                             .frame(width: 44, alignment: .trailing)
                     }
@@ -132,7 +140,7 @@ struct Panel: View {
                 }
             } else {
                 VStack(alignment: .leading, spacing: 2) {
-                    HStack { Image(systemName: "sun.and.horizon.fill").frame(width: 18); Text("Brillo + contraste"); Spacer(); Text("—").foregroundStyle(.secondary) }
+                    HStack { Image(systemName: "sun.and.horizon.fill").frame(width: 18); Text("Brillo general"); Spacer(); Text("—").foregroundStyle(.secondary) }
                     Slider(value: .constant(0), in: 0...1).disabled(true)
                 }.opacity(0.4)
             }

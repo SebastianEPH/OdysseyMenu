@@ -40,6 +40,15 @@ final class PanelWindow: NSPanel {
         contentView = fx
     }
 
+    /// Cambia el alto manteniendo fijo el borde superior (bajo el ícono).
+    func setHeight(_ h: CGFloat) {
+        guard abs(frame.height - h) > 0.5 else { return }
+        var f = frame
+        f.origin.y += f.height - h
+        f.size.height = h
+        setFrame(f, display: true)
+    }
+
     /// Coloca la ventana centrada bajo el botón del ícono, sin salirse de la pantalla.
     func show(below button: NSStatusBarButton) {
         guard let bw = button.window else { return }

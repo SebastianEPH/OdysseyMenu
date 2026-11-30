@@ -1,5 +1,11 @@
 # Cambios
 
+## [1.7.5] - 2026-11-30
+
+### Cambiado
+- La pestaña **Brillo** usa una ventana compacta, sin espacio vacío. Al cambiar de pestaña la ventana crece hacia abajo y el borde superior se queda fijo bajo el ícono.
+- La barra combinada se llama **«Brillo general»**.
+
 ## [1.7.4] - 2026-11-30
 
 ### Corregido

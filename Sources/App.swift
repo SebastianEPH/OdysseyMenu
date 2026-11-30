@@ -46,6 +46,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let window = PanelWindow(size: Panel.size, root: Panel(m: monitor))
         window.onClose = { [weak self] in self?.panelClosed() }
         panel = window
+        Panel.onHeight = { [weak window] h in DispatchQueue.main.async { window?.setHeight(h) } }
 
         refreshIcon()
         observers.append(NotificationCenter.default.addObserver(
