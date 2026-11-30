@@ -1,5 +1,11 @@
 # Cambios
 
+## [1.3.0] - 2026-11-30
+
+### Agregado
+- **Resolución del monitor desde la terminal**: `odysseymenu resolution list` muestra los modos (marca los HiDPI, que son los nítidos) y `odysseymenu resolution 3840x1620` cambia de modo, prefiriendo HiDPI.
+- **Resolución fijada**: `odysseymenu resolution lock` guarda la resolución actual y la app la vuelve a aplicar cada vez que macOS cambia la configuración de pantallas (abrir o cerrar la tapa, despertar, reconectar). `resolution unlock` la libera.
+
 ## [1.2.0] - 2026-11-30
 
 ### Agregado

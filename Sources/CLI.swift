@@ -89,6 +89,7 @@ enum CLI {
         case "backup": try backup(a)
         case "update", "actualizar": try update(a)
         case "app": try app(a)
+        case "resolution", "resolucion", "res": try resolution(a, json: json)
         default:
             // Atajo: `odysseymenu brillo 50` = `set brillo 50`, `odysseymenu brillo` = `get brillo`
             if let code = try? resolve(cmd) {
@@ -352,6 +353,32 @@ enum CLI {
         }
     }
 
+    static func resolution(_ a: [String], json: Bool) throws {
+        guard Resolution.externalID() != nil else { throw CLIError(message: "no hay monitor externo conectado", code: 3) }
+        let sub = a.first?.lowercased() ?? "current"
+        switch sub {
+        case "current", "actual":
+            print("actual: \(Resolution.current()?.label ?? "—")")
+            print("fijada: \(Resolution.locked ?? "no")")
+        case "list", "ls":
+            let cur = Resolution.current()
+            for m in Resolution.list() { print("\(m == cur ? "*" : " ") \(m.label)") }
+        case "lock", "fijar":
+            let spec = a.count > 1 ? a[1] : Resolution.current()?.id
+            guard let spec, Resolution.parse(spec) != nil else { throw CLIError(message: "uso: resolution lock [3840x1620[@hidpi]]", code: 2) }
+            guard Resolution.apply(spec) else { throw CLIError(message: "el monitor no tiene el modo \(spec)") }
+            Resolution.locked = Resolution.current()?.id ?? spec
+            print("fijada: \(Resolution.locked!) (la app la mantiene al abrir o cerrar la tapa)")
+        case "unlock", "liberar":
+            Resolution.locked = nil; print("resolución liberada")
+        default:
+            guard Resolution.parse(sub) != nil else { throw CLIError(message: "uso: resolution [list|lock [WxH]|unlock|WxH[@hidpi|@lodpi]]", code: 2) }
+            guard Resolution.apply(sub) else { throw CLIError(message: "el monitor no tiene el modo \(sub). Usa `odysseymenu resolution list`.") }
+            print("actual: \(Resolution.current()?.label ?? sub)")
+            if Resolution.locked != nil { Resolution.locked = Resolution.current()?.id; print("fijada: \(Resolution.locked!)") }
+        }
+    }
+
     static func arg(_ a: [String], _ i: Int, _ what: String) throws -> String {
         guard i < a.count else { throw CLIError(message: "falta: \(what)", code: 2) }
         return a[i]
@@ -387,6 +414,13 @@ enum CLI {
       login [on|off]               Abrir al iniciar sesión
       auto-update [on|off]         Buscar actualizaciones al abrir el panel
       backup list | create [ruta] | restore <ruta>
+
+    RESOLUCIÓN
+      resolution                   Actual y fijada
+      resolution list              Modos disponibles (HiDPI = nítido)
+      resolution 3840x1620         Cambia (prefiere HiDPI; @lodpi para forzar lo contrario)
+      resolution lock [WxH]        Fija la resolución: la app la reaplica al abrir/cerrar la tapa
+      resolution unlock            Deja de fijarla
 
     APP
       update [install]             Comprueba (e instala) la última versión de GitHub

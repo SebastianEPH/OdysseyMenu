@@ -17,6 +17,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         ConfigDir.prepare()
         monitor.reloadPresets()
+        Resolution.startWatching()
 
         let env = ProcessInfo.processInfo.environment
         // QA: ODYSSEYMENU_QA_BACKUP=1 crea un backup, lo restaura, imprime el resultado y sale.
