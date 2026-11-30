@@ -1,5 +1,10 @@
 # Cambios
 
+## [1.7.2] - 2026-11-30
+
+### Corregido
+- La ventana se recolocaba sin parar al arrastrar una barra: se redimensionaba con cada cambio de texto. Ahora su tamaño solo se calcula al abrirla y al cambiar de pestaña, y los porcentajes tienen ancho fijo.
+
 ## [1.7.1] - 2026-11-30
 
 ### Corregido

@@ -13,6 +13,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     private var statusItem: NSStatusItem?
     private let popover = NSPopover()
     private var observers: [Any] = []
+    private var host: NSHostingController<Panel>?
+    private var tabObserver: AnyCancellable?
+    private var reportObserver: AnyCancellable?
+
+    func fitPopover() {
+        guard let host else { return }
+        let size = host.sizeThatFits(in: NSSize(width: 360, height: 4000))
+        let rounded = NSSize(width: 360, height: ceil(size.height))
+        if popover.contentSize != rounded { popover.contentSize = rounded }
+    }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         ConfigDir.prepare()
@@ -43,8 +53,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         statusItem = item
 
         let host = NSHostingController(rootView: Panel(m: monitor))
-        host.sizingOptions = .preferredContentSize
+        // Tamaño fijo mientras está abierta: solo se recalcula al abrir o al cambiar de pestaña.
+        // (Con .preferredContentSize, cada cambio de texto al arrastrar una barra recolocaba la ventana.)
+        host.sizingOptions = []
+        self.host = host
         popover.contentViewController = host
+        tabObserver = monitor.$tab.dropFirst().receive(on: DispatchQueue.main).sink { [weak self] _ in
+            DispatchQueue.main.async { MainActor.assumeIsolated { self?.fitPopover() } }
+        }
+        reportObserver = monitor.$report.dropFirst().receive(on: DispatchQueue.main).sink { [weak self] _ in
+            DispatchQueue.main.async { MainActor.assumeIsolated { if self?.monitor.tab == 4 { self?.fitPopover() } } }
+        }
         popover.behavior = .transient
         popover.animates = false
         popover.delegate = self
@@ -125,6 +144,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         } else {
             NSApp.activate(ignoringOtherApps: true)
             monitor.refreshReport()
+            fitPopover()
             popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
         }
     }

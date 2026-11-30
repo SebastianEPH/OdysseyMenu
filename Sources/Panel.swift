@@ -24,6 +24,7 @@ struct Fila: View {
                 HStack {
                     Image(systemName: icono).frame(width: 18); Text(titulo); Spacer()
                     Text("\(Int(c.cur))/\(c.max) · \(Int(c.cur / Double(c.max) * 100))%").monospacedDigit().foregroundStyle(.secondary)
+                        .frame(width: 92, alignment: .trailing)
                 }
                 Slider(value: Binding(get: { m.ctrls[code]?.cur ?? 0 }, set: { m.ctrls[code]?.cur = $0.rounded(); m.set(code, $0.rounded()) }),
                        in: 0...Double(c.max))
@@ -114,6 +115,7 @@ struct Panel: View {
                     HStack {
                         Image(systemName: "sun.and.horizon.fill").frame(width: 18); Text("Brillo + contraste"); Spacer()
                         Text("\(Int(b.cur / Double(b.max) * 100))%").monospacedDigit().foregroundStyle(.secondary)
+                            .frame(width: 44, alignment: .trailing)
                     }
                     Slider(value: Binding(get: { m.ctrls[0x10]?.cur ?? 0 }, set: { m.setLinked(0x10, $0.rounded()) }),
                            in: 0...Double(b.max))
