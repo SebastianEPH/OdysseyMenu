@@ -1,5 +1,19 @@
 # Cambios
 
+## [1.8.0] - 2026-11-30
+
+### Cambiado
+- **«Brillo general» con curvas propias**: brillo y contraste ya no van al mismo porcentaje. Cada uno tiene mínimo, máximo y curva. Por defecto: barra 100 % → brillo 100 %, contraste 100 %; barra 50 % → brillo 55 %, contraste 40 %; barra 0 % → brillo 10 %, contraste 0 %.
+- Debajo de la barra se ven el brillo y el contraste resultantes.
+- Las teclas de brillo (con «contraste junto al brillo») mueven la barra «Brillo general».
+
+### Agregado
+- Editor de curvas en Configuración (mín, máx y curva de cada uno, con vista previa al 50 % y botón Restablecer).
+- `odysseymenu general <0-100>`, `general curve`, `general set bMin=… cCurve=…` y `general reset`.
+
+### Corregido
+- Las preferencias se leían con un nombre de dominio que macOS rechaza dentro de la propia app.
+
 ## [1.7.6] - 2026-11-30
 
 ### Cambiado

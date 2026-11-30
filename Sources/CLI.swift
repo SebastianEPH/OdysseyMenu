@@ -25,7 +25,10 @@ enum CLI {
         let app = exe.deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
         return Bundle(url: app)?.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0"
     }
-    static var defaults: UserDefaults { UserDefaults(suiteName: bundleID) ?? .standard }
+    /// Preferencias de la app. Dentro del bundle es `.standard`; desde el enlace de terminal, el mismo dominio por nombre.
+    static var defaults: UserDefaults {
+        Bundle.main.bundleIdentifier == bundleID ? .standard : (UserDefaults(suiteName: bundleID) ?? .standard)
+    }
 
     /// Controles con nombre: alias → código VCP.
     static let controls: [(names: [String], code: UInt8)] = [
@@ -87,6 +90,7 @@ enum CLI {
         case "login": try login(a)
         case "auto-update": try flag("autoCheckUpdates", a)
         case "link-contrast", "contraste-con-brillo": try flag("linkContrast", a)
+        case "general": try general(a)
         case "brightness-keys", "teclas-brillo":
             if let v = try onOff(a) { try requireApp(); RemoteCommand.send("brightnessKeys", ["on": v ? "1" : "0"]); defaults.set(v, forKey: "brightnessKeys") }
             print("teclas de brillo: \(defaults.object(forKey: "brightnessKeys") as? Bool ?? true ? "on" : "off")")
@@ -392,6 +396,37 @@ enum CLI {
         }
     }
 
+    /// `general 60` mueve brillo y contraste con sus curvas; `general curve` muestra la configuración;
+    /// `general set bMin=10 cCurve=1.3` la cambia; `general reset` la restablece.
+    static func general(_ a: [String]) throws {
+        switch a.first?.lowercased() {
+        case nil, "curve", "curva":
+            let b = General.brightness, c = General.contrast
+            print("brillo:    mín \(Int(b.min))% · máx \(Int(b.max))% · curva \(b.curve)")
+            print("contraste: mín \(Int(c.min))% · máx \(Int(c.max))% · curva \(c.curve)")
+            for p in [100.0, 75, 50, 25, 0] { print("  \(Int(p))% → brillo \(Int(b.percent(p)))%, contraste \(Int(c.percent(p)))%") }
+        case "set":
+            for kv in a.dropFirst() {
+                let parts = kv.split(separator: "=")
+                guard parts.count == 2, let v = Double(parts[1]), General.defaults["general." + parts[0]] != nil else {
+                    throw CLIError(message: "uso: general set bMin=10 bMax=100 bCurve=1 cMin=0 cMax=100 cCurve=1.32", code: 2)
+                }
+                General.set("general." + parts[0], v)
+            }
+            try general(["curve"])
+        case "reset":
+            General.reset(); try general(["curve"])
+        case let s?:
+            guard let p = Double(s.replacingOccurrences(of: "%", with: "")), (0...100).contains(p) else { throw CLIError(message: "uso: general <0-100>", code: 2) }
+            try requireDDC()
+            guard let (_, bm) = DDC.shared.get(0x10, patient: true), let (_, cm) = DDC.shared.get(0x12, patient: true) else { throw CLIError(message: "no se pudo leer brillo/contraste") }
+            let (bv, cv) = General.raw(p, bMax: bm, cMax: cm)
+            try ddcSet(0x10, bv); try ddcSet(0x12, cv)
+            RemoteCommand.send("reload")
+            print("general \(Int(p))% → brillo \(bv)/\(bm), contraste \(cv)/\(cm)")
+        }
+    }
+
     static func arg(_ a: [String], _ i: Int, _ what: String) throws -> String {
         guard i < a.count else { throw CLIError(message: "falta: \(what)", code: 2) }
         return a[i]
@@ -428,6 +463,8 @@ enum CLI {
       auto-update [on|off]         Buscar actualizaciones al abrir el panel
       brightness-keys [on|off]     Teclas de brillo → monitor externo (requiere Accesibilidad)
       link-contrast [on|off]       Las teclas de brillo mueven también el contraste
+      general <0-100>              Brillo general: brillo y contraste con sus curvas
+      general [curve|set k=v…|reset]  Ver o cambiar las curvas (bMin bMax bCurve cMin cMax cCurve)
       backup list | create [ruta] | restore <ruta>
 
     RESOLUCIÓN

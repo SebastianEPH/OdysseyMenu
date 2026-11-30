@@ -97,12 +97,13 @@ final class Monitor: ObservableObject {
                 return r
             }
             let a = read(first)
-            DispatchQueue.main.async { self.ctrls.merge(a) { $1 } }
+            DispatchQueue.main.async { self.ctrls.merge(a) { $1 }; self.syncGeneral() }
             let b = read(rest)
             DispatchQueue.main.async {
                 let all = a.merging(b) { $1 }
                 self.unsupported = Set(self.principales.filter { all[$0] == nil })
                 self.ctrls = all
+                self.syncGeneral()
                 self.cargando = false
                 self.firstLoad = false
                 self.log = DDC.shared.available ? "DDC conectado · \(self.ctrls.count) controles" : "⚠️ Sin DDC (¿monitor desconectado o DDC/CI apagado?)"
@@ -147,17 +148,21 @@ final class Monitor: ObservableObject {
     func set(_ c: UInt8, _ v: Double) { DDCWriter.shared.enqueue(c, Int(v)) }
 
     /// Como `set`, pero si es el brillo, pone el contraste en el mismo porcentaje.
-    func setLinked(_ code: UInt8, _ v: Double, send: Bool = true) {
-        let old = ctrls[code]?.cur ?? v
-        ctrls[code]?.cur = v
-        if send { set(code, v) }
-        guard code == 0x10, let bm = ctrls[0x10]?.max, bm > 0,
-              let c = ctrls[0x12], c.max > 0 else { return }
-        _ = old
-        // Mismo porcentaje: brillo al 100 % = contraste al 100 %, brillo al 40 % = contraste al 40 %.
-        let cv = (v / Double(bm) * Double(c.max)).rounded()
-        ctrls[0x12]?.cur = cv
-        if send { set(0x12, cv) }
+    /// Posición de la barra «Brillo general» (0–100). Se deduce del brillo actual al cargar.
+    @Published var general: Double = 50
+
+    func syncGeneral() {
+        guard let b = ctrls[0x10], b.max > 0 else { return }
+        general = General.brightness.position(for: b.cur / Double(b.max) * 100).rounded()
+    }
+
+    /// Mueve la barra «Brillo general»: brillo y contraste, cada uno con su curva.
+    func setGeneral(_ p: Double, send: Bool = true) {
+        general = min(100, max(0, p))
+        guard let b = ctrls[0x10], b.max > 0, let c = ctrls[0x12], c.max > 0 else { return }
+        let (bv, cv) = General.raw(general, bMax: b.max, cMax: c.max)
+        ctrls[0x10]?.cur = Double(bv); ctrls[0x12]?.cur = Double(cv)
+        if send { set(0x10, Double(bv)); set(0x12, Double(cv)) }
     }
 
     func apply(_ p: Preset) {
