@@ -1,5 +1,16 @@
 # Cambios
 
+## [1.7.4] - 2026-11-30
+
+### Corregido
+- **Panel estable**: se sustituyó el `NSPopover` por una ventana propia de tamaño fijo (360 × 480) colocada bajo el ícono. El popover se desplazaba al hacer clic, cortaba el contenido por la izquierda al cambiar de pestaña y a veces se cerraba solo.
+- El contenido tiene un ancho exacto: ningún elemento puede desbordarlo y desplazarlo.
+- La fila de pestañas es más compacta: antes «Info» quedaba fuera.
+- Las pestañas largas (Info, Configuración) se desplazan con scroll dentro del panel.
+
+### QA
+- Probado con clics y arrastres reales: abrir el panel, recorrer las 5 pestañas y mover una barra (el monitor aplicó el nuevo brillo). Capturas en cada paso sin desplazamientos ni recortes.
+
 ## [1.7.3] - 2026-11-30
 
 ### Corregido

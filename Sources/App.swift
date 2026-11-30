@@ -2,28 +2,18 @@ import AppKit
 import Combine
 import SwiftUI
 
-// MARK: - Ícono en la barra + popover
+// MARK: - Ícono en la barra + panel
 //
-// NSStatusItem + NSPopover en lugar de MenuBarExtra: el popover ajusta su tamaño al
-// contenido SwiftUI automáticamente (preferredContentSize), sin estirarse ni dejar huecos.
+// NSStatusItem + PanelWindow (ventana propia de tamaño fijo). NSPopover se recolocaba y se
+// cerraba solo al hacer clic dentro cuando cambiaba de tamaño.
 
 @MainActor
-final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate {
     let monitor = Monitor()
     private var statusItem: NSStatusItem?
-    private let popover = NSPopover()
+    private var panel: PanelWindow?
+    private var clickMonitor: Any?
     private var observers: [Any] = []
-    private var host: NSHostingController<Panel>?
-    private var tabObserver: AnyCancellable?
-    private var reportObserver: AnyCancellable?
-    private var loadObserver: AnyCancellable?
-
-    func fitPopover() {
-        guard let host else { return }
-        let size = host.sizeThatFits(in: NSSize(width: 4000, height: 4000))
-        let rounded = NSSize(width: ceil(size.width), height: ceil(size.height))
-        if popover.contentSize != rounded { popover.contentSize = rounded }
-    }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         ConfigDir.prepare()
@@ -53,24 +43,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         item.button?.toolTip = "Odyssey Menu"
         statusItem = item
 
-        let host = NSHostingController(rootView: Panel(m: monitor))
-        // Tamaño fijo mientras está abierta: solo se recalcula al abrir o al cambiar de pestaña.
-        // (Con .preferredContentSize, cada cambio de texto al arrastrar una barra recolocaba la ventana.)
-        host.sizingOptions = []
-        self.host = host
-        popover.contentViewController = host
-        tabObserver = monitor.$tab.dropFirst().receive(on: DispatchQueue.main).sink { [weak self] _ in
-            DispatchQueue.main.async { MainActor.assumeIsolated { self?.fitPopover() } }
-        }
-        loadObserver = monitor.$cargando.dropFirst().filter { !$0 }.receive(on: DispatchQueue.main).sink { [weak self] _ in
-            DispatchQueue.main.async { MainActor.assumeIsolated { self?.fitPopover() } }
-        }
-        reportObserver = monitor.$report.dropFirst().receive(on: DispatchQueue.main).sink { [weak self] _ in
-            DispatchQueue.main.async { MainActor.assumeIsolated { if self?.monitor.tab == 4 { self?.fitPopover() } } }
-        }
-        popover.behavior = .transient
-        popover.animates = false
-        popover.delegate = self
+        let window = PanelWindow(size: Panel.size, root: Panel(m: monitor))
+        window.onClose = { [weak self] in self?.panelClosed() }
+        panel = window
 
         refreshIcon()
         observers.append(NotificationCenter.default.addObserver(
@@ -142,18 +117,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     }
 
     @objc func toggle() {
-        guard let button = statusItem?.button else { return }
-        if popover.isShown {
-            popover.performClose(nil)
+        guard let button = statusItem?.button, let panel else { return }
+        if panel.isVisible {
+            closePanel()
         } else {
-            NSApp.activate(ignoringOtherApps: true)
             monitor.refreshReport()
-            fitPopover()
-            popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
+            NSApp.activate(ignoringOtherApps: true)
+            panel.show(below: button)
+            // Cerrar al hacer clic fuera de la ventana (en otra app o en el escritorio).
+            clickMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
+                MainActor.assumeIsolated { self?.closePanel() }
+            }
         }
     }
 
-    func popoverDidClose(_ notification: Notification) {
+    func closePanel() {
+        guard let panel, panel.isVisible else { return }
+        panel.orderOut(nil)
+        panelClosed()
+    }
+
+    private func panelClosed() {
+        if let clickMonitor { NSEvent.removeMonitor(clickMonitor) }
+        clickMonitor = nil
         NotificationCenter.default.post(name: .panelDidClose, object: nil)
     }
 

@@ -38,6 +38,7 @@ struct Fila: View {
 // MARK: - Panel principal
 
 struct Panel: View {
+    static let size = CGSize(width: 360, height: 480)
     @ObservedObject var m: Monitor
     @StateObject private var updater = Updater()
     @StateObject private var ui = UIState()
@@ -48,14 +49,16 @@ struct Panel: View {
     var body: some View {
         Group {
             if ui.showSettings {
-                SettingsView(m: m, ui: ui, updater: updater)
+                ScrollView { SettingsView(m: m, ui: ui, updater: updater) }
             } else {
                 main
             }
         }
+        // Ancho exacto del contenido: si algo pide más, se ajusta en vez de desbordar y desplazarlo todo.
+        .frame(width: Panel.size.width - 28, alignment: .topLeading)
         .padding(14)
-        .frame(width: 360)
-        .fixedSize(horizontal: false, vertical: true)
+        // Tamaño fijo para todas las pestañas: si la ventana cambia de tamaño, macOS la recoloca y se desalinea.
+        .frame(width: Panel.size.width, height: Panel.size.height, alignment: .top)
         .onAppear {
             if m.ctrls.isEmpty { m.cargar() }
             if autoCheckUpdates && updater.status == .idle { updater.check() }
@@ -75,14 +78,17 @@ struct Panel: View {
             Picker("", selection: $m.tab) {
                 Text("Brillo").tag(0); Text("Imagen").tag(1); Text("Color").tag(2); Text("Avanzado").tag(3); Text("Info").tag(4)
             }
-            .pickerStyle(.segmented).labelsHidden()
-            switch m.tab {
-            case 0: brillo
-            case 1: imagen
-            case 2: color
-            case 3: avanzado
-            default: infoView
+            .pickerStyle(.segmented).labelsHidden().controlSize(.small)
+            Group {
+                switch m.tab {
+                case 0: ScrollView { brillo.frame(maxWidth: .infinity, alignment: .leading) }
+                case 1: ScrollView { imagen.frame(maxWidth: .infinity, alignment: .leading) }
+                case 2: ScrollView { color.frame(maxWidth: .infinity, alignment: .leading) }
+                case 3: ScrollView { avanzado.frame(maxWidth: .infinity, alignment: .leading) }
+                default: infoView
+                }
             }
+            .frame(maxHeight: .infinity, alignment: .top)
             Divider()
             footer
         }
