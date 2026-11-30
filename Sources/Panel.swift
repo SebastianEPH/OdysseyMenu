@@ -11,7 +11,7 @@ struct Fila: View {
                     Image(systemName: icono).frame(width: 18); Text(titulo); Spacer()
                     Text("\(Int(c.cur))/\(c.max) · \(Int(c.cur / Double(c.max) * 100))%").monospacedDigit().foregroundStyle(.secondary)
                 }
-                Slider(value: Binding(get: { m.ctrls[code]?.cur ?? 0 }, set: { m.setLinked(code, $0.rounded()) }),
+                Slider(value: Binding(get: { m.ctrls[code]?.cur ?? 0 }, set: { m.ctrls[code]?.cur = $0.rounded(); m.set(code, $0.rounded()) }),
                        in: 0...Double(c.max))
             }
         }
@@ -92,6 +92,17 @@ struct Panel: View {
 
     private var imagen: some View {
         VStack(alignment: .leading, spacing: 10) {
+            if let b = m.ctrls[0x10], b.max > 0, m.ctrls[0x12] != nil {
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack {
+                        Image(systemName: "sun.and.horizon.fill").frame(width: 18); Text("Brillo + contraste"); Spacer()
+                        Text("\(Int(b.cur / Double(b.max) * 100))%").monospacedDigit().foregroundStyle(.secondary)
+                    }
+                    Slider(value: Binding(get: { m.ctrls[0x10]?.cur ?? 0 }, set: { m.setLinked(0x10, $0.rounded()) }),
+                           in: 0...Double(b.max))
+                }
+                Divider()
+            }
             Fila(m: m, code: 0x10, titulo: "Brillo (hardware)", icono: "sun.max.fill")
             Fila(m: m, code: 0x12, titulo: "Contraste", icono: "circle.lefthalf.filled")
             Fila(m: m, code: 0x62, titulo: "Volumen", icono: "speaker.wave.2.fill")

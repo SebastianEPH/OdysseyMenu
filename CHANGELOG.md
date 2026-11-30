@@ -1,5 +1,13 @@
 # Cambios
 
+## [1.6.0] - 2026-11-30
+
+### Agregado
+- **Barra «Brillo + contraste»** en la pestaña Imagen: mueve los dos a la vez en la misma proporción.
+
+### Cambiado
+- Las barras de **Brillo** y **Contraste** vuelven a ser independientes.
+
 ## [1.5.3] - 2026-11-30
 
 ### Corregido

@@ -120,12 +120,12 @@ final class Monitor: ObservableObject {
     /// solo se envía el último de cada control.
     func set(_ c: UInt8, _ v: Double) { DDCWriter.shared.enqueue(c, Int(v)) }
 
-    /// Como `set`, pero si es el brillo y está activado, mueve el contraste en la misma proporción.
+    /// Como `set`, pero si es el brillo, mueve el contraste en la misma proporción.
     func setLinked(_ code: UInt8, _ v: Double) {
         let old = ctrls[code]?.cur ?? v
         ctrls[code]?.cur = v
         set(code, v)
-        guard code == 0x10, BrightnessKeys.linkContrast, let bm = ctrls[0x10]?.max, bm > 0,
+        guard code == 0x10, let bm = ctrls[0x10]?.max, bm > 0,
               let c = ctrls[0x12], c.max > 0, v != old else { return }
         let cv = min(Double(c.max), max(0, (c.cur + (v - old) / Double(bm) * Double(c.max)).rounded()))
         guard cv != c.cur else { return }
