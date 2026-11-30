@@ -44,11 +44,12 @@ final class DDC {
     }
 
     /// returns (current, max) or nil if unsupported
-    func get(_ vcp: UInt8) -> (Int, Int)? {
+    /// `patient`: reintenta ~3 s (útil justo después de escribir). Por defecto, 3 intentos rápidos.
+    func get(_ vcp: UInt8, patient: Bool = false) -> (Int, Int)? {
         q.sync {
             guard let svc else { return nil }
             // Tras una escritura, algunos Samsung tardan ~1 s en volver a responder lecturas.
-            for attempt in 0..<14 {
+            for attempt in 0..<(patient ? 14 : 3) {
                 guard write([0x82, 0x01, vcp]) else { usleep(150_000); continue }
                 usleep(40_000)
                 var buf = [UInt8](repeating: 0, count: 12)
@@ -58,7 +59,7 @@ final class DDC {
                     if buf[3] != 0 { return nil }
                     return (Int(buf[8]) << 8 | Int(buf[9]), Int(buf[6]) << 8 | Int(buf[7]))
                 }
-                usleep(attempt < 2 ? 40_000 : 200_000)
+                usleep(patient && attempt >= 2 ? 200_000 : 30_000)
             }
             return nil
         }

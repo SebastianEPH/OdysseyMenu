@@ -130,7 +130,7 @@ enum CLI {
     static func get(_ control: String, json: Bool) throws {
         try requireDDC()
         let code = try resolve(control)
-        guard let (v, m) = DDC.shared.get(code) else { throw CLIError(message: "el monitor no respondió a 0x\(hex(code))") }
+        guard let (v, m) = DDC.shared.get(code, patient: true) else { throw CLIError(message: "el monitor no respondió a 0x\(hex(code))") }
         if json { print(#"{"control":"\#(name(of: code))","code":"0x\#(hex(code))","value":\#(v),"max":\#(m)}"#) }
         else { print("\(name(of: code)): \(v) / \(m)") }
     }

@@ -1,5 +1,10 @@
 # Cambios
 
+## [1.6.2] - 2026-11-30
+
+### Corregido
+- El panel tardaba varios segundos en mostrar los controles: desde 1.5.3 cada lectura esperaba hasta ~3 s, también en los códigos que el monitor no soporta. Ahora el panel lee rápido y solo `odysseymenu get` espera.
+
 ## [1.6.1] - 2026-11-30
 
 ### Cambiado

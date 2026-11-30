@@ -81,9 +81,12 @@ final class Monitor: ObservableObject {
             for c in codes {
                 if let (v, m) = DDC.shared.get(c), m > 0 || c == 0x60 || c == 0xDC { r[c] = Control(id: c, cur: Double(v), max: m) }
             }
+            // Los controles aparecen primero; la info del sistema (lenta) llega después.
+            DispatchQueue.main.async { self.ctrls = r }
             let info = Self.sysInfo()
+            let report = MonitorReport.build()
             DispatchQueue.main.async {
-                self.report = MonitorReport.build()
+                self.report = report
                 self.ctrls = r; self.info = info.1; self.nombre = info.0
                 if let s = NSScreen.screens.first(where: { $0.localizedName.contains("Odyssey") || $0 != NSScreen.screens.last }) {
                     self.hdr = "EDR potencial: \(String(format: "%.1f", s.maximumPotentialExtendedDynamicRangeColorComponentValue))x · actual: \(String(format: "%.1f", s.maximumExtendedDynamicRangeColorComponentValue))x"
