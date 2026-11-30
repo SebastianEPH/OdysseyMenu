@@ -105,8 +105,8 @@ enum BrightnessKeys {
             // Contraste: el mismo paso proporcional, solo mientras el brillo realmente cambia.
             var newContrast: (Int, Int)?
             if link, value != cur, let (cc, cm) = currentContrast ?? DDC.shared.get(0x12), cm > 0 {
-                let cd = Swift.max(1, Int((Double(cm) * fraction).rounded()))
-                let cv = Swift.min(cm, Swift.max(0, cc + (up ? cd : -cd)))
+                _ = cc
+                let cv = Int((Double(value) / Double(max) * Double(cm)).rounded())
                 usleep(20_000)
                 DDC.shared.set(0x12, cv)
                 newContrast = (cv, cm)

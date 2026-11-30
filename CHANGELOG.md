@@ -1,5 +1,10 @@
 # Cambios
 
+## [1.6.1] - 2026-11-30
+
+### Cambiado
+- «Brillo + contraste» (barra y teclas) pone el contraste en **el mismo porcentaje** que el brillo: al máximo, los dos al máximo.
+
 ## [1.6.0] - 2026-11-30
 
 ### Agregado
