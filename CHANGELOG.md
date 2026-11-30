@@ -1,5 +1,11 @@
 # Cambios
 
+## [1.7.6] - 2026-11-30
+
+### Cambiado
+- **Cada pestaña mide su contenido**: la ventana toma exactamente ese alto, sin espacio vacío (máximo 520 pt de contenido; si hay más, scroll). El borde superior se queda fijo bajo el ícono.
+- La pestaña Info ya no tiene un recuadro de scroll propio de 220 pt: usa el del panel y muestra toda la ficha.
+
 ## [1.7.5] - 2026-11-30
 
 ### Cambiado

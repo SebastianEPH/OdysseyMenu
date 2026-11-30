@@ -37,14 +37,23 @@ struct Fila: View {
 
 // MARK: - Panel principal
 
+struct ContentHeight: PreferenceKey {
+    static let defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
+}
+struct TotalHeight: PreferenceKey {
+    static let defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
+}
+
 struct Panel: View {
     static let size = CGSize(width: 360, height: 480)
-    /// Alto compacto para la pestaña Brillo (solo una barra).
-    static let compactHeight: CGFloat = 178
+    /// Alto máximo del área de contenido; si la pestaña es más larga, tiene scroll.
+    static let maxContentHeight: CGFloat = 520
+    @State private var contentHeight: CGFloat = 60
     /// La ventana se ajusta a este alto (lo fija AppDelegate).
     nonisolated(unsafe) static var onHeight: ((CGFloat) -> Void)?
 
-    private var height: CGFloat { m.tab == 0 && !ui.showSettings ? Panel.compactHeight : Panel.size.height }
     @ObservedObject var m: Monitor
     @StateObject private var updater = Updater()
     @StateObject private var ui = UIState()
@@ -55,7 +64,12 @@ struct Panel: View {
     var body: some View {
         Group {
             if ui.showSettings {
-                ScrollView { SettingsView(m: m, ui: ui, updater: updater) }
+                ScrollView {
+                    SettingsView(m: m, ui: ui, updater: updater)
+                        .background(GeometryReader { g in Color.clear.preference(key: ContentHeight.self, value: g.size.height) })
+                }
+                .frame(height: min(contentHeight, Panel.maxContentHeight + 90))
+                .onPreferenceChange(ContentHeight.self) { contentHeight = $0 }
             } else {
                 main
             }
@@ -64,9 +78,10 @@ struct Panel: View {
         .frame(width: Panel.size.width - 28, alignment: .topLeading)
         .padding(14)
         // Tamaño fijo para todas las pestañas: si la ventana cambia de tamaño, macOS la recoloca y se desalinea.
-        .frame(width: Panel.size.width, height: height, alignment: .top)
-        .onChange(of: height) { _, h in Panel.onHeight?(h) }
-        .onAppear { Panel.onHeight?(height) }
+        .frame(width: Panel.size.width, alignment: .top)
+        .fixedSize(horizontal: false, vertical: true)
+        .background(GeometryReader { g in Color.clear.preference(key: TotalHeight.self, value: g.size.height) })
+        .onPreferenceChange(TotalHeight.self) { h in Panel.onHeight?(ceil(h)) }
         .onAppear {
             if m.ctrls.isEmpty { m.cargar() }
             if autoCheckUpdates && updater.status == .idle { updater.check() }
@@ -87,16 +102,21 @@ struct Panel: View {
                 Text("Brillo").tag(0); Text("Imagen").tag(1); Text("Color").tag(2); Text("Avanzado").tag(3); Text("Info").tag(4)
             }
             .pickerStyle(.segmented).labelsHidden().controlSize(.small)
-            Group {
-                switch m.tab {
-                case 0: ScrollView { brillo.frame(maxWidth: .infinity, alignment: .leading) }
-                case 1: ScrollView { imagen.frame(maxWidth: .infinity, alignment: .leading) }
-                case 2: ScrollView { color.frame(maxWidth: .infinity, alignment: .leading) }
-                case 3: ScrollView { avanzado.frame(maxWidth: .infinity, alignment: .leading) }
-                default: infoView
+            ScrollView {
+                Group {
+                    switch m.tab {
+                    case 0: brillo
+                    case 1: imagen
+                    case 2: color
+                    case 3: avanzado
+                    default: infoView
+                    }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(GeometryReader { g in Color.clear.preference(key: ContentHeight.self, value: g.size.height) })
             }
-            .frame(maxHeight: .infinity, alignment: .top)
+            .frame(height: min(contentHeight, Panel.maxContentHeight))
+            .onPreferenceChange(ContentHeight.self) { contentHeight = $0 }
             Divider()
             footer
         }
@@ -229,7 +249,6 @@ struct Panel: View {
     }
 
     private var infoView: some View {
-        ScrollView {
             VStack(alignment: .leading, spacing: 6) {
                 if m.report.isEmpty { Cargando(texto: "Leyendo la ficha del monitor…") }
                 ForEach(m.report.indices, id: \.self) { i in
@@ -250,8 +269,6 @@ struct Panel: View {
                 Text("En modo HDR el monitor puede bloquear el brillo por DDC. Si el brillo no cambia, revisa en el OSD: Eco/Eye Saver/Brillo dinámico desactivados y DDC/CI activado.")
                     .font(.caption2).foregroundStyle(.secondary)
             }
-        }
-        .frame(height: 220)
     }
 }
 
